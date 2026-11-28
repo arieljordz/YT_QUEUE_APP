@@ -12,7 +12,9 @@ import {
 } from "react-icons/fa";
 import { MdPlaylistAdd } from "react-icons/md";
 import YoutubeOnlyBadge from "../videos/YoutubeOnlyBadge";
+import FavoriteButton from "../videos/FavoriteButton";
 import useVideoDurations from "../../hooks/useVideoDurations";
+import { useFavorites } from "../../hooks/useExtras";
 import { formatDuration } from "../../lib/format";
 import { plural } from "../../lib/notify";
 import PlaylistCover from "./PlaylistCover";
@@ -20,7 +22,19 @@ import { formatUpdated } from "./playlistText";
 
 const thumbOf = (video) => (video.snippet.thumbnails.medium ?? video.snippet.thumbnails.default).url;
 
-const PlaylistRow = memo(function PlaylistRow({ videoId, video, index, seconds, youtubeOnly, inQueue, onRemove }) {
+// Favorite and Remove are icon-only buttons, as in the queue. A video that is no
+// longer in the library has no star (there is nothing left to favorite).
+const PlaylistRow = memo(function PlaylistRow({
+  videoId,
+  video,
+  index,
+  seconds,
+  youtubeOnly,
+  inQueue,
+  onRemove,
+  isFavorite,
+  onToggleFavorite,
+}) {
   const title = video?.snippet.title ?? "Unavailable video";
   const length = video ? formatDuration(seconds) : null;
   return (
@@ -42,7 +56,7 @@ const PlaylistRow = memo(function PlaylistRow({ videoId, video, index, seconds, 
               <FaBan />
             </span>
           )}
-          <div className="flex-grow-1 min-w-0">
+          <div className="queue-info">
             <div className="yq-title text-truncate-2" title={title}>
               {title}
             </div>
@@ -59,15 +73,18 @@ const PlaylistRow = memo(function PlaylistRow({ videoId, video, index, seconds, 
             )}
           </div>
           {length && <span className="pl-duration d-none d-md-inline">{length}</span>}
-          <button
-            className="btn btn-sm yq-btn-ghost-danger row-action d-flex align-items-center justify-content-center gap-1 flex-shrink-0"
-            onClick={() => onRemove(videoId, index)}
-            aria-label={`Remove ${title} from the playlist`}
-            title="Remove from the playlist (it stays in your library)"
-          >
-            <FaTrash aria-hidden="true" />
-            <span className="d-none d-sm-inline">Remove</span>
-          </button>
+          <div className="queue-row-actions">
+            {video && <FavoriteButton video={video} isFavorite={isFavorite} onToggle={onToggleFavorite} />}
+            <button
+              type="button"
+              className="btn queue-icon-btn queue-remove"
+              onClick={() => onRemove(videoId, index)}
+              aria-label={`Remove ${title} from the playlist`}
+              title="Remove from the playlist (it stays in your library)"
+            >
+              <FaTrash aria-hidden="true" />
+            </button>
+          </div>
         </li>
       )}
     </Draggable>
@@ -93,6 +110,7 @@ function PlaylistDetail({
   onRemoveVideo,
 }) {
   const { videoIds } = playlist;
+  const { favoriteSet, toggleFavorite } = useFavorites();
   const available = useMemo(
     () => videoIds.map((id) => libraryById.get(id)).filter(Boolean),
     [videoIds, libraryById]
@@ -193,6 +211,8 @@ function PlaylistDetail({
                       youtubeOnly={youtubeOnlyIds?.has(id)}
                       inQueue={queuedIds.has(id)}
                       onRemove={onRemoveVideo}
+                      isFavorite={favoriteSet.has(id)}
+                      onToggleFavorite={toggleFavorite}
                     />
                   ))}
                   {provided.placeholder}
