@@ -35,7 +35,7 @@ const NavBar = ({ sync }) => {
   return (
     <>
       {/* Like YouTube: no separate bar, just the logo and menu on the page's own background. */}
-      <nav className="navbar app-header px-3 py-2">
+      <nav className="navbar app-header px-3 py-0">
         <span className="navbar-brand py-0 fs-5 fw-semibold d-flex align-items-center gap-2">
           <AppLogo size={26} /> QueueUp
         </span>
