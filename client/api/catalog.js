@@ -49,15 +49,23 @@
 //     newest first, 1 quota unit per page (+1 for the details lookup). Without
 //     one, YouTube search is used: 100 units per page and about 500 results at most.
 //     The browser calls POST repeatedly until it has enough videos, so no
-//     single request runs long.
+//     single request runs long. Each collect answer also has `quota`: the
+//     estimate below, with this page's units counted.
+//
+//   GET    /api/catalog?quota=1       -> { used, limit, exhausted, resetsAt }: an ESTIMATE
+//                                        of today's YouTube quota use (see _quota.js)
+//   POST   /api/catalog { quotaUsed, exhausted? } -> the same; the browser reports the
+//                                        units its own YouTube calls spent (any room)
 import { getAppFlags, requireSettingsAccess } from "./flags.js";
 import { requireRoom } from "./_session.js";
+import { MAX_REPORT, countingFetch, readUsage, recordUsage } from "./_quota.js";
 import {
   SEARCHES_LIST,
   decodeEntities,
   CATALOG_OVERVIEW_INDEX,
   getRooms,
   getOverviewCache,
+  getQuotaUsage,
   getSavedListVideos,
   savedListsChanged,
   isSearchesList,
@@ -653,6 +661,15 @@ export default async function handler(req, res) {
     // Saving a searched video is part of normal use. Everything else (listing,
     // importing and deleting lists) is in Settings and needs the admin sign-in,
     // unless the "settingsPassword" flag is off.
+    // So is reporting the quota a search spent.
+    if (req.method === "POST" && req.body?.quotaUsed !== undefined) {
+      const units = Number(req.body.quotaUsed);
+      if (!Number.isInteger(units) || units < 0 || units > MAX_REPORT) {
+        return res.status(400).json({ error: "Invalid quota report" });
+      }
+      const state = await recordUsage(await getQuotaUsage(), units, req.body.exhausted === true);
+      return res.status(200).json(state ?? {});
+    }
     const saving = req.method === "POST" && req.body?.save !== undefined;
     if (!saving && !(await requireSettingsAccess(req))) {
       return res.status(401).json({ error: "Sign in as admin first.", adminRequired: true });
@@ -666,7 +683,9 @@ export default async function handler(req, res) {
     };
 
     let result;
-    if (req.method === "GET") {
+    if (req.method === "GET" && req.query?.quota !== undefined) {
+      return res.status(200).json(await readUsage(await getQuotaUsage()));
+    } else if (req.method === "GET") {
       const { flags, shares } = await sharing();
       result = await handleList(catalog, owner, req.query, flags, shares, { cache: await getOverviewCache() });
     } else if (req.method === "DELETE") {
@@ -678,7 +697,15 @@ export default async function handler(req, res) {
       if (req.body?.share !== undefined) result = await handleShare(catalog, await getRooms(), owner, req.body);
       else if (req.body?.save !== undefined) result = await handleSaveSearched(catalog, owner, req.body);
       else if (req.body?.videos !== undefined) result = await handleSaveList(catalog, owner, req.body);
-      else result = await handleCollect(catalog, owner, req.body, { apiKey });
+      else {
+        // Every YouTube call this page makes is counted into today's estimate.
+        const counter = countingFetch();
+        result = await handleCollect(catalog, owner, req.body, { apiKey, fetchFn: counter.fetch });
+        if (counter.units > 0) {
+          const quota = await recordUsage(await getQuotaUsage(), counter.units, counter.exhausted);
+          if (quota) result = { ...result, body: { ...result.body, quota } };
+        }
+      }
     } else {
       res.setHeader("Allow", "GET, POST, DELETE");
       return res.status(405).json({ error: "Method not allowed" });

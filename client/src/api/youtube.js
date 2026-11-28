@@ -1,4 +1,5 @@
 import { decodeEntities } from "../lib/text";
+import { quotaExhausted, spendQuota } from "../lib/quotaUsage";
 
 const API_KEY = import.meta.env.VITE_YT_API_KEY;
 const SEARCH_URL = "https://www.googleapis.com/youtube/v3/search";
@@ -17,7 +18,11 @@ export async function searchVideos(query, signal) {
   });
 
   const res = await fetch(`${SEARCH_URL}?${params}`, { signal });
-  if (res.status === 403) throw new QuotaError("Search quota limit reached");
+  spendQuota(100);
+  if (res.status === 403) {
+    quotaExhausted();
+    throw new QuotaError("Search quota limit reached");
+  }
   if (!res.ok) throw new Error(`YouTube search failed (${res.status})`);
 
   const data = await res.json();
@@ -56,6 +61,8 @@ export async function getVideoDetails(ids, signal) {
       key: API_KEY,
     });
     const res = await fetch(`${VIDEOS_URL}?${params}`, { signal });
+    spendQuota(1);
+    if (res.status === 403) quotaExhausted();
     if (!res.ok) return details;
     const data = await res.json();
     for (const item of data.items ?? []) {

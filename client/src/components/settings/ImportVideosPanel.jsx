@@ -1,11 +1,14 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { ProgressBar } from "react-bootstrap";
 import { notify } from "../../lib/notify";
 import { FaDownload, FaStop } from "react-icons/fa";
 import useLocalStorage from "../../hooks/useLocalStorage";
+import { onQuotaReport } from "../../lib/quotaUsage";
+import QuotaMeter from "./QuotaMeter";
 import {
   CatalogError,
   collectPage,
+  getQuotaEstimate,
   isSearchesList,
   SAVE_BATCH,
   saveListVideos,
@@ -23,6 +26,27 @@ const CHANNEL_MAX_PAGES = ALL / 50;
 const SEARCH_OPTIONS = [100, 250, 500, ALL];
 const SEARCH_MAX_PAGES = 10;
 const SEARCH_ALL_MAX_PAGES = 20;
+
+// Finding the channel: an id, a link or an @handle is 1 unit; a name may need a
+// channel search too (100 more).
+const findChannelCost = (text) =>
+  /^@|youtube\.com\/|^UC[\w-]{20,}$/i.test(text) ? 1 : 101;
+
+/**
+ * What an import would cost in quota units (see the server's handleCollect):
+ * a channel page is 1 unit, a search page 100, plus 1 for the details lookup
+ * that filters Shorts (and, for a channel, videos that can't play embedded).
+ */
+function importCost({ channel, limit, maxPages, embeddableOnly, skipShorts, oldestFirst }) {
+  if (channel) {
+    const perPage = 1 + (skipShorts || embeddableOnly ? 1 : 0);
+    const find = findChannelCost(channel);
+    if (oldestFirst) return { min: perPage + find, perFifty: perPage };
+    return { min: Math.ceil(limit / 50) * perPage + find };
+  }
+  const perPage = 100 + (skipShorts ? 1 : 0);
+  return { min: perPage, max: maxPages * perPage };
+}
 
 /**
  * Menu > Import Videos: collect videos from a YouTube channel or search into a
@@ -46,6 +70,20 @@ export default function ImportVideosPanel() {
   // The YouTube channel the import reads, once the server has found it.
   const [channelFound, setChannelFound] = useState(null);
   const cancelRef = useRef(false);
+  // Today's YouTube quota estimate (see QuotaMeter).
+  const [quota, setQuota] = useState(null);
+
+  const loadQuota = useCallback(() => {
+    getQuotaEstimate()
+      .then(setQuota)
+      .catch((err) => setQuota(err?.code === "unavailable" ? "unavailable" : "error"));
+  }, []);
+  useEffect(() => {
+    if (!syncCode) return undefined;
+    loadQuota();
+    // Searches made meanwhile (in this browser) update it too.
+    return onQuotaReport(setQuota);
+  }, [syncCode, loadQuota]);
 
   const hasChannel = Boolean(channel.trim());
   const maxOptions = hasChannel ? CHANNEL_OPTIONS : SEARCH_OPTIONS;
@@ -53,6 +91,19 @@ export default function ImportVideosPanel() {
   // YouTube lists a channel's uploads newest first only: oldest first means
   // reading the whole channel, then keeping its oldest videos.
   const oldestFirst = hasChannel && !newestFirst;
+  const maxPagesFor = (all) =>
+    hasChannel ? CHANNEL_MAX_PAGES : all ? SEARCH_ALL_MAX_PAGES : SEARCH_MAX_PAGES;
+  const cost =
+    channel.trim() || title.trim()
+      ? importCost({
+          channel: channel.trim(),
+          limit,
+          maxPages: maxPagesFor(limit === ALL),
+          embeddableOnly,
+          skipShorts,
+          oldestFirst,
+        })
+      : null;
   const listName = customName ?? (channel.trim() || title.trim());
   const reservedName = isSearchesList(listName);
   const canStart =
@@ -73,11 +124,7 @@ export default function ImportVideosPanel() {
     setProgress({ phase: oldestFirst ? "reading" : "saving", saved: 0, added: 0, target: limit, checked: 0, found: 0 });
     setChannelFound(null);
 
-    const maxPages = hasChannel
-      ? CHANNEL_MAX_PAGES
-      : limit === ALL
-        ? SEARCH_ALL_MAX_PAGES
-        : SEARCH_MAX_PAGES;
+    const maxPages = maxPagesFor(limit === ALL);
     let pages = 0;
     // saved = matching videos saved this import (what "Up to" counts);
     // added = those new to the list, existing = those it already had.
@@ -107,6 +154,7 @@ export default function ImportVideosPanel() {
           readOnly: oldestFirst || undefined,
         });
         pages += 1;
+        if (page.quota) setQuota(page.quota);
         checked += page.fetched;
         channelId = page.channelId ?? channelId;
         if (page.channelTitle && !channelTitle) {
@@ -148,6 +196,7 @@ export default function ImportVideosPanel() {
       notify.import.failed(err, err instanceof CatalogError ? added : 0);
     } finally {
       setBusy(false);
+      loadQuota(); // a failed page (quota used up) did not return its count
     }
   };
 
@@ -275,6 +324,8 @@ export default function ImportVideosPanel() {
           ? "Without a channel, YouTube search is used: each 50 videos checked use 100 of YouTube's 10,000 free daily units. All videos reads it until YouTube has no more results (usually about 500), never more than 1,000 checked: up to 2,000 units."
           : "Without a channel, YouTube search is used: each 50 videos checked use 100 of YouTube's 10,000 free daily units, and at most 500 are checked per import."}
       </div>
+
+      <QuotaMeter quota={quota} cost={busy ? null : cost} />
 
       <div className="d-flex gap-2 mt-3">
         <button

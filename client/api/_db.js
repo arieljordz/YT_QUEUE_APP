@@ -41,6 +41,8 @@ export async function getDb() {
  *   saved_list_overview  the saved lists overview (names, counts) last computed
  *                      for each room, and { _id: "version" }: derived data, so
  *                      never backed up (see catalog.js)
+ *   api_quota          one per Pacific day: the YouTube quota units the app
+ *                      counted itself spending (an estimate, not backed up; see _quota.js)
  *   room_sessions, admin_sessions, room_presence, room_attempts: short-lived sign-in data
  */
 export const COLLECTIONS = {
@@ -51,6 +53,7 @@ export const COLLECTIONS = {
   savedLists: "saved_list_videos",
   settings: "app_settings",
   overviewCache: "saved_list_overview",
+  quota: "api_quota",
 };
 // Older names of renamed collections (also the names in older backup files).
 export const OLD_NAMES = { library_videos: COLLECTIONS.library, catalog_videos: COLLECTIONS.savedLists };
@@ -120,6 +123,7 @@ export async function moveQueues(db) {
  *   *_sessions         expiresAt (TTL)             sign-ins clean themselves up
  *   room_presence      lastSeen (TTL 10 min)
  *   room_attempts      updatedAt (TTL 1 day)       wrong-PIN counters
+ *   api_quota          at (TTL 7 days)             old days' quota tallies go away
  */
 export const CATALOG_OVERVIEW_INDEX = "catalog_video_owner";
 
@@ -145,6 +149,7 @@ export async function prepareDatabase(db) {
     db.collection("admin_sessions").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("room_presence").createIndex({ lastSeen: 1 }, { expireAfterSeconds: 600 }),
     db.collection("room_attempts").createIndex({ updatedAt: 1 }, { expireAfterSeconds: 24 * 60 * 60 }),
+    db.collection(COLLECTIONS.quota).createIndex({ at: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 }),
   ]);
   for (const r of results) if (r.status === "rejected") console.error("creating an index failed", r.reason);
   // Older versions of this file made catalog+videoId; catalog+videoId+owner replaces it.
@@ -190,6 +195,11 @@ export async function savedListsChanged(cache) {
   } catch (error) {
     console.error("marking the saved lists as changed failed", error);
   }
+}
+
+/** The YouTube quota units counted per day (see _quota.js). */
+export async function getQuotaUsage() {
+  return (await getDb()).collection(COLLECTIONS.quota);
 }
 
 /** Each room's personal playlists, one document per playlist (see playlists.js). */

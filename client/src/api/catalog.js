@@ -68,6 +68,12 @@ export const deleteCatalog = (name) =>
  */
 export const collectPage = (body) => request({ method: "POST", body });
 
+/**
+ * An ESTIMATE of today's YouTube quota use, counted by the app itself (YouTube
+ * never tells how much is left): { used, limit, exhausted, resetsAt }.
+ */
+export const getQuotaEstimate = () => request({ query: { quota: 1 } });
+
 /** Saves videos read with readOnly pages into a list, in order from `offset`. */
 export const saveListVideos = (name, videos, offset) =>
   request({ method: "POST", body: { name, videos, offset } });
