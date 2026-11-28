@@ -11,6 +11,28 @@ function untilReset(resetsAt) {
 }
 
 /**
+ * This month's use. YouTube has no monthly quota (only the daily one), so this
+ * is a total, not something that runs out. `month` is { month: "2026-11",
+ * used, days }; days = the days with a count (counting started when this
+ * meter was added, so the first month may be partial).
+ */
+function MonthLine({ month }) {
+  const [year, m] = month.month.split("-").map(Number);
+  const name = new Date(Date.UTC(year, m - 1, 15)).toLocaleString(undefined, { month: "long", timeZone: "UTC" });
+  const average = month.days > 0 ? Math.round(month.used / month.days) : 0;
+  return (
+    <div className="mt-1">
+      This month ({name}): <strong>{month.used.toLocaleString()}</strong> units used
+      {month.days > 0 && (
+        <span className="text-muted">
+          {" "}· {month.days} {month.days === 1 ? "day" : "days"} counted, ~{average.toLocaleString()} a day
+        </span>
+      )}
+    </div>
+  );
+}
+
+/**
  * Today's YouTube quota, as estimated by the app (api/_quota.js), and what the
  * import about to start would cost. `quota` is { used, limit, exhausted,
  * resetsAt }, null while loading, "error", or "unavailable" (local dev, no /api).
@@ -36,7 +58,7 @@ export default function QuotaMeter({ quota: state, cost }) {
     <div className="border rounded p-2 mt-3 small" aria-live="polite">
       <div className="d-flex justify-content-between flex-wrap gap-1">
         <span className="fw-semibold">YouTube quota left today</span>
-        <span className="text-muted">estimate</span>
+        <span className="text-muted">estimate · the limit is daily</span>
       </div>
       {quota ? (
         <>
@@ -63,6 +85,7 @@ export default function QuotaMeter({ quota: state, cost }) {
       ) : (
         <div className="text-muted my-1">{failed ? "Could not load the estimate right now." : "Loading…"}</div>
       )}
+      {quota?.month && <MonthLine month={quota.month} />}
       {cost && (
         <div className={tooMuch ? "text-danger mt-1" : "mt-1"}>
           {cost.perFifty

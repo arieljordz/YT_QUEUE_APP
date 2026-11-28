@@ -3,7 +3,8 @@
 //
 // YouTube never tells how much quota is left: a request just fails with 403
 // once it is used up. So the app counts what it spends itself, in api_quota
-// (one document per day, { _id: "2026-11-28", units, exhausted?, at }):
+// (one document per day, { _id: "2026-11-28", units, exhausted?, at }, kept
+// 62 days so the current month can be summed):
 //   - the server's own calls (Import Videos) through countingFetch below;
 //   - the browser's calls (search, video lookups), which it reports with
 //     POST /api/catalog { quotaUsed } (see src/lib/quotaUsage.js).
@@ -46,13 +47,27 @@ export function nextReset(now = new Date()) {
   return now.getTime() - (now.getTime() % 1000) - intoDay + 24 * 3600 * 1000;
 }
 
-/** The state the browser shows: { used, limit, exhausted, resetsAt }. */
-export function quotaState(doc, now = new Date()) {
+/**
+ * The units counted on each day of the Pacific month `now` falls in:
+ * { used, days } (days = how many days have a count). YouTube has no monthly
+ * quota; this is only how much the app used this month.
+ */
+async function monthUsage(collection, now) {
+  const month = quotaDay(now).slice(0, 7); // "2026-11"
+  const docs = await collection
+    .find({ _id: { $gte: `${month}-01`, $lte: `${month}-31` } }, { projection: { units: 1 } })
+    .toArray();
+  return { month, used: docs.reduce((sum, d) => sum + (d.units ?? 0), 0), days: docs.length };
+}
+
+/** The state the browser shows: { used, limit, exhausted, resetsAt, month }. */
+export function quotaState(doc, month, now = new Date()) {
   return {
     used: doc?.units ?? 0,
     limit: DAILY_LIMIT,
     exhausted: Boolean(doc?.exhausted),
     resetsAt: nextReset(now),
+    month,
   };
 }
 
@@ -83,7 +98,8 @@ export async function recordUsage(collection, units, exhausted = false, now = ne
       upsert: true,
       returnDocument: "after",
     });
-    return quotaState(doc, now); // the driver (6+) returns the document itself
+    // The driver (6+) returns the document itself.
+    return quotaState(doc, await monthUsage(collection, now), now);
   } catch (error) {
     console.error("recording the YouTube quota used failed", error);
     return null;
@@ -91,5 +107,9 @@ export async function recordUsage(collection, units, exhausted = false, now = ne
 }
 
 export async function readUsage(collection, now = new Date()) {
-  return quotaState(await collection.findOne({ _id: quotaDay(now) }), now);
+  const [doc, month] = await Promise.all([
+    collection.findOne({ _id: quotaDay(now) }),
+    monthUsage(collection, now),
+  ]);
+  return quotaState(doc, month, now);
 }

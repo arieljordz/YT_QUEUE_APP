@@ -123,9 +123,11 @@ export async function moveQueues(db) {
  *   *_sessions         expiresAt (TTL)             sign-ins clean themselves up
  *   room_presence      lastSeen (TTL 10 min)
  *   room_attempts      updatedAt (TTL 1 day)       wrong-PIN counters
- *   api_quota          at (TTL 7 days)             old days' quota tallies go away
+ *   api_quota          at (TTL 62 days)            old days' quota tallies go away
+ *                                                  (kept long enough to sum a month)
  */
 export const CATALOG_OVERVIEW_INDEX = "catalog_video_owner";
+const QUOTA_TTL_S = 62 * 24 * 60 * 60;
 
 export async function prepareDatabase(db) {
   // A failed migration is tried again on the next cold start; the indexes still get made.
@@ -149,7 +151,15 @@ export async function prepareDatabase(db) {
     db.collection("admin_sessions").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection("room_presence").createIndex({ lastSeen: 1 }, { expireAfterSeconds: 600 }),
     db.collection("room_attempts").createIndex({ updatedAt: 1 }, { expireAfterSeconds: 24 * 60 * 60 }),
-    db.collection(COLLECTIONS.quota).createIndex({ at: 1 }, { expireAfterSeconds: 7 * 24 * 60 * 60 }),
+    db
+      .collection(COLLECTIONS.quota)
+      .createIndex({ at: 1 }, { expireAfterSeconds: QUOTA_TTL_S })
+      // 85 = IndexOptionsConflict: made earlier with another TTL (7 days); change it in place.
+      .catch((error) =>
+        error?.code === 85
+          ? db.command({ collMod: COLLECTIONS.quota, index: { keyPattern: { at: 1 }, expireAfterSeconds: QUOTA_TTL_S } })
+          : Promise.reject(error)
+      ),
   ]);
   for (const r of results) if (r.status === "rejected") console.error("creating an index failed", r.reason);
   // Older versions of this file made catalog+videoId; catalog+videoId+owner replaces it.
