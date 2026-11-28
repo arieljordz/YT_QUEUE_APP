@@ -634,26 +634,40 @@
 .now-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 7.5rem)); gap: 0.5rem; margin-top: 1rem; }
 .now-btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; height: 2.5rem; white-space: nowrap; }
 
-/* Volume: a small speaker button at the end of the progress row opens the
-   row below (mute · slider · level). The track fills up to the thumb (--fill). */
-.now-volume-btn { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 6px; color: var(--yq-muted); background: transparent; flex-shrink: 0; }
-.now-volume-btn:hover, .now-volume-btn[aria-pressed="true"] { color: var(--yq-text); }
-/* Same tap target, but the negative margins keep the progress row as thin as before. */
-.now-volume-toggle { margin: -0.6rem -0.4rem -0.6rem -0.2rem; }
-.now-volume-toggle.is-open { color: var(--yq-accent); background: var(--yq-surface-2); }
-.now-volume { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; padding: 0.15rem 0.6rem 0.15rem 0.15rem; border-radius: 8px; background: var(--yq-surface-2); animation: now-volume-open 0.15s ease-out; }
-.now-volume .now-volume-slider::-webkit-slider-runnable-track { background: linear-gradient(to right, var(--yq-accent) var(--fill), var(--yq-border, rgba(127, 127, 127, 0.35)) var(--fill)); }
-.now-volume .now-volume-slider::-moz-range-track { background: var(--yq-border, rgba(127, 127, 127, 0.35)); }
-@keyframes now-volume-open { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .now-volume { animation: none; } }
-.now-volume-value { color: var(--yq-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; min-width: 2.6rem; text-align: right; }
-.now-volume-slider { flex: 1; min-width: 0; height: 1.5rem; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
-.now-volume-slider:focus-visible { outline: 2px solid var(--yq-accent); outline-offset: 2px; border-radius: 4px; }
-.now-volume-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(to right, var(--yq-accent) var(--fill), var(--yq-surface-2) var(--fill)); }
-.now-volume-slider::-moz-range-track { height: 4px; border-radius: 999px; background: var(--yq-surface-2); }
-.now-volume-slider::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--yq-accent); }
-.now-volume-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--yq-text); border: 0; }
-.now-volume-slider::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--yq-text); border: 0; }
+/* Volume, YouTube style: a speaker icon at the end of the progress row; the
+   slider beside it opens by growing its width (on hover, keyboard focus, or a
+   tap on touch screens). It opens to the LEFT of the icon (row-reverse; the icon
+   stays first for the Tab order), so the icon never moves out from under the
+   pointer. It only shortens the progress bar, which is flexible. The negative
+   margins keep the row as thin as before. */
+.vol { position: relative; display: inline-flex; flex-direction: row-reverse; align-items: center; flex-shrink: 0; margin: -0.6rem -0.2rem -0.6rem -0.2rem; }
+.vol-btn { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 6px; color: var(--yq-muted); background: transparent; font-size: 1.1rem; flex-shrink: 0; }
+.vol-btn:hover, .vol.is-expanded .vol-btn { color: var(--yq-text); }
+.vol-btn[aria-pressed="true"] { color: var(--yq-accent); }
+.vol-track { display: flex; align-items: center; width: 0; opacity: 0; overflow: hidden; transition: width 0.2s ease, opacity 0.2s ease; }
+.vol.is-expanded .vol-track { width: 4.75rem; opacity: 1; }
+/* Inset inside the clipped track, so the thumb is never cut off at 0 or 100. */
+.vol-slider { flex: 0 0 auto; width: 4.1rem; height: 2rem; margin: 0 0.3rem 0 0.35rem; background: transparent; cursor: pointer; touch-action: none; -webkit-appearance: none; appearance: none; }
+.vol-slider:focus { outline: none; }
+.vol-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 999px; background: linear-gradient(to right, var(--yq-accent) var(--fill), var(--yq-surface-2) var(--fill)); }
+.vol-slider::-moz-range-track { height: 4px; border-radius: 999px; background: var(--yq-surface-2); }
+.vol-slider::-moz-range-progress { height: 4px; border-radius: 999px; background: var(--yq-accent); }
+.vol-slider::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--yq-text); border: 0; }
+.vol-slider::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--yq-text); border: 0; }
+/* The track clips an outline, so keyboard focus rings the thumb instead. */
+.vol-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--yq-accent); }
+.vol-slider:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px var(--yq-accent); }
+/* Touch screens: a bigger thumb that is easy to hold. */
+@media (pointer: coarse) {
+  .vol.is-expanded .vol-track { width: 6rem; }
+  .vol-slider { width: 5.3rem; }
+  .vol-slider::-webkit-slider-thumb { width: 18px; height: 18px; margin-top: -7px; }
+  .vol-slider::-moz-range-thumb { width: 18px; height: 18px; }
+}
+/* The level, above the slider while it is being changed. */
+.vol-level { position: absolute; right: 2rem; bottom: calc(100% + 0.15rem); padding: 0.1rem 0.4rem; border-radius: 4px; background: var(--yq-text); color: var(--yq-surface, #fff); font-size: 0.7rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; opacity: 0; transform: translateY(2px); transition: opacity 0.15s ease, transform 0.15s ease; }
+.vol-level.is-visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .vol-track, .vol-level { transition: none; } }
 
 /* Small animated bars while a song plays. */
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 0.75rem; }
