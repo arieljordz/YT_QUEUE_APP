@@ -73,7 +73,12 @@ export default function useRemoteSync() {
   // What the server is known to hold (as a string) and its revision.
   const syncedJsonRef = useRef(null);
   const revRef = useRef(-1);
-  const busyRef = useRef(false); // a save is pending or in flight
+  // The save on its way to the server (a promise), or null. Saves go one at a
+  // time, in order, so an older save can never land after a newer one.
+  const inFlightRef = useRef(null);
+  // Counts finished saves, so a poll answered while a save landed is recognised
+  // as possibly older than that save.
+  const savesRef = useRef(0);
   const pushNowRef = useRef(null);
 
   // Connect, then poll for changes made on other devices.
@@ -89,6 +94,7 @@ export default function useRemoteSync() {
     setStatus("connecting");
     revRef.current = -1;
     syncedJsonRef.current = null;
+    inFlightRef.current = null;
 
     const adopt = (state, rev) => {
       revRef.current = rev;
@@ -102,14 +108,34 @@ export default function useRemoteSync() {
       if (typeof state.isMuted === "boolean") setIsMuted(state.isMuted);
     };
 
+    // Saves the current state. A save already on its way is waited for first:
+    // comparing against the server before it answers could wrongly skip a change
+    // (pause then resume during a save looked like "nothing changed"), and two
+    // saves at once could land in the wrong order.
     const push = async () => {
+      while (inFlightRef.current) await inFlightRef.current.catch(() => {});
+      if (cancelled) return;
       const json = serialize(stateRef.current);
       if (json === syncedJsonRef.current) return;
-      const { rev } = await callQueueApi({ push: JSON.parse(json) }, controller.signal);
-      revRef.current = rev;
-      syncedJsonRef.current = json;
+      const request = callQueueApi({ push: JSON.parse(json) }, controller.signal);
+      inFlightRef.current = request;
+      try {
+        const { rev } = await request;
+        revRef.current = rev;
+        syncedJsonRef.current = json;
+        savesRef.current += 1;
+      } finally {
+        if (inFlightRef.current === request) inFlightRef.current = null;
+      }
     };
     pushNowRef.current = push;
+
+    // This device has a change the server does not have yet (being saved, or
+    // waiting to be). Never set before the first contact: a device that
+    // connects adopts the saved state instead of overwriting it.
+    const hasUnsaved = () =>
+      inFlightRef.current !== null ||
+      (syncedJsonRef.current !== null && serialize(stateRef.current) !== syncedJsonRef.current);
 
     // The player's latest position, placed on this device's clock. A newer
     // snapshot already here (this device may be the player) is kept.
@@ -131,20 +157,31 @@ export default function useRemoteSync() {
     };
 
     const poll = async () => {
-      // Do not overwrite local changes that have not been saved yet.
-      if (!busyRef.current) {
+      // A save on its way: poll after it, so its answer is not mixed up with ours.
+      if (!inFlightRef.current) {
         try {
-          const result = await callQueueApi({ rev: revRef.current }, controller.signal);
-          if (cancelled) return;
-          adoptProgress(result.progress);
-          if (!result.exists) {
-            // Nothing saved yet for this code: seed it with this device's state.
+          if (hasUnsaved()) {
+            // A local change is not saved yet (or its save failed): save it
+            // rather than let the server's older state overwrite it.
             await push();
-          } else if (result.changed && !busyRef.current) {
-            adopt(result.state, result.rev);
           } else {
-            revRef.current = result.rev;
+            const savesBefore = savesRef.current;
+            const result = await callQueueApi({ rev: revRef.current }, controller.signal);
+            if (cancelled) return;
+            adoptProgress(result.progress);
+            if (!result.exists) {
+              // Nothing saved yet for this code: seed it with this device's state.
+              await push();
+            } else if (savesRef.current !== savesBefore || hasUnsaved()) {
+              // This device saved or changed something while the poll was out:
+              // the answer may be older than that. The next poll looks again.
+            } else if (result.changed) {
+              adopt(result.state, result.rev);
+            } else {
+              revRef.current = result.rev;
+            }
           }
+          if (cancelled) return;
           setStatus("connected");
         } catch (err) {
           if (cancelled || err.name === "AbortError") return;
@@ -178,21 +215,11 @@ export default function useRemoteSync() {
     if (status !== "connected") return;
     if (serialize({ queue, isPaused, isRepeat, volume, isMuted }) === syncedJsonRef.current) return;
 
-    busyRef.current = true;
-    const timer = setTimeout(async () => {
-      try {
-        await pushNowRef.current?.();
-      } catch {
-        // The next poll reports the connection problem; the change is retried
-        // on the next local change or reconnect.
-      } finally {
-        busyRef.current = false;
-      }
+    const timer = setTimeout(() => {
+      // A failed save is retried by the next poll (and it reports the problem).
+      pushNowRef.current?.().catch(() => {});
     }, PUSH_DELAY_MS);
-    return () => {
-      clearTimeout(timer);
-      busyRef.current = false;
-    };
+    return () => clearTimeout(timer);
   }, [queue, isPaused, isRepeat, volume, isMuted, status]);
 
   return status;
