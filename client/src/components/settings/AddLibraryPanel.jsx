@@ -4,6 +4,7 @@ import { FaBookOpen, FaCheck, FaLock, FaSearch, FaShareAlt, FaTrash } from "reac
 import useLocalStorage from "../../hooks/useLocalStorage";
 import useFeatureFlags from "../../hooks/useFeatureFlags";
 import { mergeLibrary } from "../../lib/library";
+import { searchWords } from "../../lib/sort";
 import { updateLibrary, useLibraryVideos } from "../../lib/libraryStore";
 import {
   deleteCatalog,
@@ -257,7 +258,7 @@ function SavedLists() {
   // Every word typed must appear in the name, in any order and any case:
   // "opm love" finds "Karaoke Hits OPM Classics and Love Songs".
   const query = filter.trim();
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = searchWords(query);
   const shown =
     words.length === 0
       ? lists

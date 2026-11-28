@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { FaSearch, FaList } from "react-icons/fa";
 import VideoList from "../videos/VideoList";
-import { sortedByTitle, playableFirst, matchesSearch } from "../../lib/sort";
+import { sortedByTitle, playableFirst, matchesSearch, searchWords } from "../../lib/sort";
 
 // The list grows by this many rows each time the user scrolls near the bottom.
 const PAGE_SIZE = 100;
@@ -28,8 +28,8 @@ export default function VideoPicker({ library, selected, onChange, excludeIds = 
     [library, excludeIds, youtubeOnlyIds]
   );
   const shown = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    return needle ? candidates.filter((v) => matchesSearch(v, needle)) : candidates;
+    const words = searchWords(filter);
+    return words.length ? candidates.filter((v) => matchesSearch(v, words)) : candidates;
   }, [candidates, filter]);
   const visible = useMemo(() => shown.slice(0, visibleCount), [shown, visibleCount]);
 

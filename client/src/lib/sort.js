@@ -68,9 +68,21 @@ export function playableFirst(videos, youtubeOnlyIds) {
 // Lowercased title and channel per video, for the search boxes.
 const searchKeys = new WeakMap();
 
-/** True when the video's title or channel contains `needle` (already lowercased). */
-export function matchesSearch(video, needle) {
-  if (!needle) return true;
+/**
+ * Splits what the user typed in a search box into lowercased keywords, ignoring
+ * extra spaces: "  Angel   Shaggy " -> ["angel", "shaggy"].
+ */
+export function searchWords(text) {
+  return text.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/**
+ * True when every keyword in `words` (from searchWords) appears somewhere in the
+ * video's title or channel, in any order and as part of a longer word too:
+ * ["angel", "shaggy"] matches "Shaggy ft. Rayvon - Angel". No keywords match all.
+ */
+export function matchesSearch(video, words) {
+  if (words.length === 0) return true;
   let keys = searchKeys.get(video);
   if (!keys) {
     keys = {
@@ -79,5 +91,5 @@ export function matchesSearch(video, needle) {
     };
     searchKeys.set(video, keys);
   }
-  return keys.title.includes(needle) || keys.channel.includes(needle);
+  return words.every((word) => keys.title.includes(word) || keys.channel.includes(word));
 }

@@ -5,7 +5,7 @@ import { MdPlaylistAdd } from "react-icons/md";
 import VideoList from "../videos/VideoList";
 import useLocalStorage from "../../hooks/useLocalStorage";
 import useFeatureFlags from "../../hooks/useFeatureFlags";
-import { sortedByTitle, playableFirst, matchesSearch } from "../../lib/sort";
+import { sortedByTitle, playableFirst, matchesSearch, searchWords } from "../../lib/sort";
 import { useFavorites } from "../../hooks/useExtras";
 import { notify } from "../../lib/notify";
 
@@ -108,8 +108,8 @@ function Library({
     return playableFirst(inView, youtubeOnlyIds);
   }, [view, recent, favorites, library, favoriteSet, sort, youtubeOnlyIds]);
   const shown = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    return needle ? ordered.filter((v) => matchesSearch(v, needle)) : ordered;
+    const words = searchWords(filter);
+    return words.length ? ordered.filter((v) => matchesSearch(v, words)) : ordered;
   }, [ordered, filter]);
 
   const visible = useMemo(() => shown.slice(0, visibleCount), [shown, visibleCount]);

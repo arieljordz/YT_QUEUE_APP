@@ -7,6 +7,7 @@ import PlaylistCover from "./PlaylistCover";
 import PlaylistDetail from "./PlaylistDetail";
 import { AddVideosModal, DeletePlaylistModal, PlaylistFormModal } from "./PlaylistModals";
 import { formatUpdated } from "./playlistText";
+import { searchWords } from "../../lib/sort";
 
 function PlaylistCard({ playlist, libraryById, onOpen }) {
   const videos = useMemo(
@@ -51,11 +52,14 @@ function Playlists({ library, queuedIds, youtubeOnlyIds, onPlay, onQueue }) {
   const open = playlists.find((p) => p.id === openId) ?? null;
 
   const shown = useMemo(() => {
-    const needle = filter.trim().toLowerCase();
-    if (!needle) return playlists;
-    return playlists.filter(
-      (p) => p.name.toLowerCase().includes(needle) || p.description?.toLowerCase().includes(needle)
-    );
+    // Every keyword must appear in the name or the description, in any order.
+    const words = searchWords(filter);
+    if (words.length === 0) return playlists;
+    return playlists.filter((p) => {
+      const name = p.name.toLowerCase();
+      const description = p.description?.toLowerCase() ?? "";
+      return words.every((w) => name.includes(w) || description.includes(w));
+    });
   }, [playlists, filter]);
 
   const handleCreate = async (fields) => {
