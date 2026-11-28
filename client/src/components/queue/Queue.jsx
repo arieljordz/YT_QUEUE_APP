@@ -4,6 +4,7 @@ import YoutubeOnlyBadge from "../videos/YoutubeOnlyBadge";
 import VolumeControl from "./VolumeControl";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useNowPosition } from "../../hooks/usePlayerProgress";
+import { useFavorites } from "../../hooks/useExtras";
 import { formatClock } from "../../lib/progress";
 import { plural } from "../../lib/notify";
 import { MdPlaylistRemove } from "react-icons/md";
@@ -16,6 +17,8 @@ import {
   FaRedoAlt,
   FaRandom,
   FaListUl,
+  FaStar,
+  FaRegStar,
 } from "react-icons/fa";
 
 // Entries saved before queueIds existed fall back to a videoId+index key.
@@ -55,6 +58,27 @@ function NowProgress({ queueId, isPaused, children }) {
   );
 }
 
+/** A star that adds the video to favorites, or takes it out (filled = favorite). */
+function FavoriteButton({ video, isFavorite, onToggle, className = "" }) {
+  const { title } = video.snippet;
+  return (
+    <button
+      type="button"
+      className={`btn queue-icon-btn favorite-star${isFavorite ? " is-favorite" : ""} ${className}`}
+      onClick={() => onToggle(video.id.videoId)}
+      aria-pressed={isFavorite}
+      aria-label={isFavorite ? `Remove ${title} from favorites` : `Add ${title} to favorites`}
+      title={isFavorite ? "Remove from favorites" : "Add to favorites"}
+    >
+      {isFavorite ? (
+        <FaStar className="is-on" aria-hidden="true" />
+      ) : (
+        <FaRegStar className="is-off" aria-hidden="true" />
+      )}
+    </button>
+  );
+}
+
 /** The video playing now, with Pause / Repeat / Shuffle / Next. */
 const NowPlaying = memo(function NowPlaying({
   video,
@@ -66,6 +90,8 @@ const NowPlaying = memo(function NowPlaying({
   onShuffle,
   onSkip,
   youtubeOnly,
+  isFavorite,
+  onToggleFavorite,
 }) {
   return (
     <div className="now-card">
@@ -93,6 +119,12 @@ const NowPlaying = memo(function NowPlaying({
             </div>
           )}
         </div>
+        <FavoriteButton
+          video={video}
+          isFavorite={isFavorite}
+          onToggle={onToggleFavorite}
+          className="now-favorite"
+        />
       </div>
       <NowProgress queueId={video.queueId} isPaused={isPaused}>
         <VolumeControl />
@@ -141,7 +173,18 @@ const NowPlaying = memo(function NowPlaying({
 });
 
 // `index` is the absolute queue position (so >= 1 for upcoming items).
-const UpNextItem = memo(function UpNextItem({ video, index, onPlay, onRemove, youtubeOnly }) {
+// The thumbnail is the "Play now" button (a play icon shows over it); the row
+// keeps two icon buttons, Favorite and Remove, on every screen size.
+const UpNextItem = memo(function UpNextItem({
+  video,
+  index,
+  onPlay,
+  onRemove,
+  youtubeOnly,
+  isFavorite,
+  onToggleFavorite,
+}) {
+  const { title } = video.snippet;
   return (
     <Draggable draggableId={getItemId(video, index)} index={index - 1}>
       {(provided, snapshot) => (
@@ -159,34 +202,37 @@ const UpNextItem = memo(function UpNextItem({ video, index, onPlay, onRemove, yo
             <FaGripVertical />
           </span>
           <span className="queue-position">{index}</span>
-          <img src={thumbOf(video)} alt="" className="queue-thumb" loading="lazy" />
-          <div className="flex-grow-1 min-w-0">
-            <div className="yq-title text-truncate-2" title={video.snippet.title}>
-              {video.snippet.title}
+          <button
+            type="button"
+            className="queue-thumb-btn"
+            onClick={() => onPlay(index)}
+            aria-label={`Play ${title} now`}
+            title="Play now"
+          >
+            <img src={thumbOf(video)} alt="" className="queue-thumb" loading="lazy" />
+            <span className="queue-thumb-play" aria-hidden="true">
+              <FaPlay />
+            </span>
+          </button>
+          <div className="queue-info">
+            <div className="yq-title text-truncate-2" title={title}>
+              {title}
             </div>
             {video.snippet.channelTitle && (
               <div className="yq-meta text-truncate">{video.snippet.channelTitle}</div>
             )}
             {youtubeOnly && <YoutubeOnlyBadge />}
           </div>
-          <div className="d-flex gap-1 flex-shrink-0">
+          <div className="queue-row-actions">
+            <FavoriteButton video={video} isFavorite={isFavorite} onToggle={onToggleFavorite} />
             <button
-              className="btn btn-sm yq-btn-primary row-action d-flex align-items-center justify-content-center gap-1"
-              onClick={() => onPlay(index)}
-              aria-label={`Play ${video.snippet.title} now`}
-              title="Play now"
-            >
-              <FaPlay aria-hidden="true" />
-              <span className="d-none d-sm-inline">Play now</span>
-            </button>
-            <button
-              className="btn btn-sm yq-btn-ghost-danger row-action d-flex align-items-center justify-content-center gap-1"
+              type="button"
+              className="btn queue-icon-btn queue-remove"
               onClick={() => onRemove(index)}
-              aria-label={`Remove ${video.snippet.title} from the queue`}
+              aria-label={`Remove ${title} from the queue`}
               title="Remove from queue"
             >
               <FaTrash aria-hidden="true" />
-              <span className="d-none d-sm-inline">Remove</span>
             </button>
           </div>
         </li>
@@ -238,6 +284,7 @@ function Queue({
   );
 
   const [current, ...upNext] = queue;
+  const { favoriteSet, toggleFavorite } = useFavorites();
 
   // Removing needs a confirmation. The pending video is tracked by id, not
   // position, because the queue can change (e.g. the player tab moves on)
@@ -285,6 +332,8 @@ function Queue({
             onShuffle={onShuffle}
             onSkip={onSkip}
             youtubeOnly={youtubeOnlyIds?.has(current.id.videoId)}
+            isFavorite={favoriteSet.has(current.id.videoId)}
+            onToggleFavorite={toggleFavorite}
           />
 
           {/* Actions for the whole list sit on the list's own header. */}
@@ -321,6 +370,8 @@ function Queue({
                         onPlay={onPlay}
                         onRemove={handleRequestRemove}
                         youtubeOnly={youtubeOnlyIds?.has(video.id.videoId)}
+                        isFavorite={favoriteSet.has(video.id.videoId)}
+                        onToggleFavorite={toggleFavorite}
                       />
                     ))}
                     {provided.placeholder}

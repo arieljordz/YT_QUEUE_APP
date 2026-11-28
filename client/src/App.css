@@ -684,6 +684,76 @@
 .queue-row .drag-handle { color: var(--yq-muted); }
 .queue-row .drag-handle:hover { color: var(--yq-text); }
 .queue-row.is-dragging { background: var(--yq-hover); border-color: var(--yq-accent); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35); }
+.queue-info { flex: 1 1 auto; min-width: 0; }
+
+/* The thumbnail is the "Play now" button: a play icon shows over it on hover
+   or keyboard focus, and always on touch screens (there is no hover there). */
+.queue-thumb-btn {
+  position: relative;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  line-height: 0;
+  overflow: hidden;
+  cursor: pointer;
+}
+.queue-thumb-btn:focus-visible { outline: 2px solid var(--yq-accent); outline-offset: 2px; }
+.queue-thumb-play {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-size: 1rem;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.queue-row:hover .queue-thumb-play,
+.queue-thumb-btn:focus-visible .queue-thumb-play { opacity: 1; }
+/* Touch: a small round play badge, always there, that leaves the picture visible. */
+@media (hover: none) {
+  .queue-thumb-play { opacity: 1; background: none; }
+  .queue-thumb-play svg {
+    box-sizing: content-box;
+    width: 0.7rem;
+    height: 0.7rem;
+    padding: 0.4rem 0.38rem 0.4rem 0.45rem; /* the triangle looks centred */
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.6);
+  }
+}
+
+/* Favorite and Remove: icon-only squares, the same size everywhere and big
+   enough to tap (labels are in aria-label and the tooltip). */
+.queue-row-actions { display: flex; align-items: center; gap: 0.15rem; flex-shrink: 0; }
+.queue-icon-btn {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-bg: var(--yq-surface-2);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: var(--yq-surface-2);
+  --bs-btn-active-border-color: transparent;
+  width: 2.25rem;
+  height: 2.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: var(--yq-muted);
+  font-size: 1rem;
+}
+.queue-icon-btn.favorite-star { font-size: 1.1rem; }
+.queue-remove { --bs-btn-color: var(--yq-muted); --bs-btn-hover-color: var(--yq-accent-text); --bs-btn-hover-bg: var(--yq-accent-soft); --bs-btn-active-color: var(--yq-accent-text); --bs-btn-active-bg: var(--yq-accent-soft); }
+/* The star on the "Now playing" card sits at the top right, next to the title. */
+.now-favorite { align-self: flex-start; margin: -0.35rem -0.4rem 0 auto; }
+
+@media (prefers-reduced-motion: reduce) { .queue-thumb-play { transition: none; } }
 
 /* Phones: a compact card, so the list below gets most of the screen. Smaller
    thumbnail and spacing, and four short buttons with the icon beside the label. */
@@ -1194,9 +1264,8 @@
   .queue-panel .queue-thumb { width: 72px; height: 40px; }
   .queue-panel .queue-position { width: 1.1rem; }
   .queue-panel .yq-title { font-size: 0.875rem; }
-  /* Icon-only square row buttons, as on phones (labels stay as aria-labels and tooltips). */
-  .queue-panel .row-action { width: 2rem; height: 2rem; }
-  .queue-panel .row-action span { display: none !important; }
+  /* A little smaller with a mouse; tablets (touch) keep the full tap size. */
+  @media (hover: hover) { .queue-panel .queue-icon-btn { width: 2rem; height: 2rem; } }
   .queue-panel .queue-row .yq-meta { font-size: 0.75rem; }
   .queue-panel .yq-empty { padding: 1.5rem 0.5rem; }
 }
