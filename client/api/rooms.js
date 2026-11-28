@@ -8,7 +8,14 @@
 //   POST { action: "delete", roomId }
 //   POST { action: "player", playerId, takeover?, hidden?, release? } -> { active } (one playing device per room)
 // Create/update/delete need the admin cookie (see admin.js).
-import { getPlaylists, getRoomLibrary, getRoomQueues, getSavedListVideos } from "./_db.js";
+import {
+  getOverviewCache,
+  getPlaylists,
+  getRoomLibrary,
+  getRoomQueues,
+  getSavedListVideos,
+  savedListsChanged,
+} from "./_db.js";
 import { requireAdmin } from "./_admin.js";
 import { createRoom, deleteRoom, updateRoom } from "./_manage.js";
 import { claimPlayer, isPlayerId, releasePlayer } from "./_player.js";
@@ -68,6 +75,8 @@ export default async function handler(req, res) {
         action === "delete"
           ? await deleteRoom(cols, input, await getSavedListVideos(), await getRoomLibrary(), await getPlaylists(), await getRoomQueues())
           : await manage(cols, input);
+      // A deleted room takes its searches and its shared lists with it.
+      if (action === "delete" && result.status === 200) await savedListsChanged(await getOverviewCache());
       return res.status(result.status).json(result.body);
     }
 

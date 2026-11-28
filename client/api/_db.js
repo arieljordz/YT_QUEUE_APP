@@ -1,6 +1,7 @@
 /* global process */
 // Shared MongoDB helpers for the serverless functions. The file name starts
 // with "_" so Vercel does not expose it as an endpoint.
+import { randomUUID } from "node:crypto";
 import { MongoClient } from "mongodb";
 
 // The saved list that holds videos the user found with Search and queued one by one.
@@ -37,6 +38,9 @@ export async function getDb() {
  *   saved_list_videos  one per video of a saved list, shared by every room
  *                      (Import Videos saves them, Add Library adds them; catalog.js)
  *   app_settings       feature flags, the admin password
+ *   saved_list_overview  the saved lists overview (names, counts) last computed
+ *                      for each room, and { _id: "version" }: derived data, so
+ *                      never backed up (see catalog.js)
  *   room_sessions, admin_sessions, room_presence, room_attempts: short-lived sign-in data
  */
 export const COLLECTIONS = {
@@ -46,6 +50,7 @@ export const COLLECTIONS = {
   playlists: "room_playlists",
   savedLists: "saved_list_videos",
   settings: "app_settings",
+  overviewCache: "saved_list_overview",
 };
 // Older names of renamed collections (also the names in older backup files).
 export const OLD_NAMES = { library_videos: COLLECTIONS.library, catalog_videos: COLLECTIONS.savedLists };
@@ -167,6 +172,24 @@ export async function getRoomQueues() {
 /** Saved lists (Import Videos, Add Library), one document per video, shared by every room. */
 export async function getSavedListVideos() {
   return (await getDb()).collection(COLLECTIONS.savedLists);
+}
+
+/** The cached saved lists overview of each room (see catalog.js). */
+export async function getOverviewCache() {
+  return (await getDb()).collection(COLLECTIONS.overviewCache);
+}
+
+/**
+ * Call after anything that changes the saved lists (their videos, or which
+ * lists rooms share): every room's cached overview is then recomputed on its
+ * next read. Never fails the request: the cache also expires on its own.
+ */
+export async function savedListsChanged(cache) {
+  try {
+    await cache.updateOne({ _id: "version" }, { $set: { token: randomUUID() } }, { upsert: true });
+  } catch (error) {
+    console.error("marking the saved lists as changed failed", error);
+  }
 }
 
 /** Each room's personal playlists, one document per playlist (see playlists.js). */

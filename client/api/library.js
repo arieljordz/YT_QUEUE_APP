@@ -34,7 +34,14 @@
 // once they update.
 import { getAppFlags } from "./flags.js";
 import { requireRoom } from "./_session.js";
-import { getSavedListVideos, getRoomLibrary, getRooms, slimVideo } from "./_db.js";
+import {
+  getOverviewCache,
+  getSavedListVideos,
+  getRoomLibrary,
+  getRooms,
+  savedListsChanged,
+  slimVideo,
+} from "./_db.js";
 
 export const PAGE_SIZE = 500;
 export const MAX_ITEMS = 20000;
@@ -145,7 +152,7 @@ async function applyChanges(rooms, videos, roomId, { added, removed, since }) {
 }
 
 /** Core logic, separated from the HTTP layer so it can be tested with any collections. */
-export async function handleLibrary({ rooms, videos, catalog }, roomId, body, flags) {
+export async function handleLibrary({ rooms, videos, catalog, overviewCache }, roomId, body, flags) {
   if (body?.v !== 2) {
     return { status: 409, body: { error: "Reload the app to sync the library", upgrade: true } };
   }
@@ -193,7 +200,8 @@ export async function handleLibrary({ rooms, videos, catalog }, roomId, body, fl
     const allowed = flags.removeButton || flags.deleteAllButton || flags.deleteSelectedButton ? removed : [];
     const removedIds = await applyChanges(rooms, videos, roomId, { added, removed: allowed, since });
     if (catalog && removedIds.length > 0) {
-      await catalog.deleteMany({ owner: roomId, "video.id.videoId": { $in: removedIds } });
+      const { deletedCount } = await catalog.deleteMany({ owner: roomId, "video.id.videoId": { $in: removedIds } });
+      if (deletedCount > 0 && overviewCache) await savedListsChanged(overviewCache);
     }
   }
 
@@ -224,7 +232,12 @@ export default async function handler(req, res) {
   try {
     const roomId = await requireRoom(req);
     if (!roomId) return res.status(401).json({ error: "Not in a room" });
-    const cols = { rooms: await getRooms(), videos: await getRoomLibrary(), catalog: await getSavedListVideos() };
+    const cols = {
+      rooms: await getRooms(),
+      videos: await getRoomLibrary(),
+      catalog: await getSavedListVideos(),
+      overviewCache: await getOverviewCache(),
+    };
     const result = await handleLibrary(cols, roomId, req.body, await getAppFlags());
     return res.status(result.status).json(result.body);
   } catch (error) {

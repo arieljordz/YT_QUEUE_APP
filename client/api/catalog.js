@@ -57,7 +57,9 @@ import {
   decodeEntities,
   CATALOG_OVERVIEW_INDEX,
   getRooms,
+  getOverviewCache,
   getSavedListVideos,
+  savedListsChanged,
   isSearchesList,
   slimVideo,
 } from "./_db.js";
@@ -190,7 +192,39 @@ export async function readShares(rooms, owner) {
 const sharersOf = (shares, name) =>
   [...(shares?.others ?? [])].filter(([, names]) => names.includes(name)).map(([id]) => id);
 
-export async function handleList(catalog, owner, query, flags, shares) {
+/**
+ * The overview (every list's name and counts) groups every video of every
+ * visible list, so it is kept per room in saved_list_overview and reused while
+ *  - nothing changed the saved lists since (the "version" token, which
+ *    savedListsChanged replaces after every change),
+ *  - it was made for the same visible lists (flags and shares are part of the key),
+ *  - and it is younger than OVERVIEW_TTL_MS (in case a change was missed).
+ */
+const OVERVIEW_TTL_MS = 10 * 60 * 1000;
+
+async function cachedOverview(cache, owner, key, compute) {
+  if (!cache) return compute();
+  const id = `overview:${owner}`;
+  let version = null;
+  try {
+    // The token is read BEFORE computing: a change made meanwhile replaces it,
+    // so what is computed here can never be taken for the newer state.
+    const [versionDoc, hit] = await Promise.all([cache.findOne({ _id: "version" }), cache.findOne({ _id: id })]);
+    version = versionDoc?.token ?? null;
+    if (hit && hit.version === version && hit.key === key && Date.now() - hit.at < OVERVIEW_TTL_MS) {
+      return hit.catalogs;
+    }
+  } catch (error) {
+    console.error("reading the saved lists overview cache failed", error);
+  }
+  const catalogs = await compute();
+  await cache
+    .replaceOne({ _id: id }, { version, key, at: Date.now(), catalogs }, { upsert: true })
+    .catch((error) => console.error("saving the saved lists overview cache failed", error));
+  return catalogs;
+}
+
+export async function handleList(catalog, owner, query, flags, shares, { cache } = {}) {
   // Imported lists are visible to every room while sharing is on. While it is
   // off: this room's own lists, plus the lists other rooms chose to share.
   // "My Searches" is only ever visible to its own room.
@@ -208,47 +242,46 @@ export async function handleList(catalog, owner, query, flags, shares) {
   if (!name) {
     // Only names and counts: sending every list's video ids made this response
     // grow with every import. The ids of one list come from ?name=X&ids=1.
-    const rows = await catalog
-      .aggregate(
-        [
-          { $match: visible },
-          // One row per distinct video of a list (two rooms may import the same one).
-          {
-            $group: {
-              _id: { catalog: "$catalog", videoId: "$video.id.videoId" },
-              mine: { $max: { $cond: [{ $eq: ["$owner", owner] }, 1, 0] } },
-              others: { $max: { $cond: [{ $ne: ["$owner", owner] }, 1, 0] } },
+    const key = JSON.stringify({ visible, mine: [...(shares?.mine ?? [])].sort() });
+    const catalogs = await cachedOverview(cache, owner, key, async () => {
+      const rows = await catalog
+        .aggregate(
+          [
+            { $match: visible },
+            // One row per distinct video of a list (two rooms may import the same one).
+            {
+              $group: {
+                _id: { catalog: "$catalog", videoId: "$video.id.videoId" },
+                mine: { $max: { $cond: [{ $eq: ["$owner", owner] }, 1, 0] } },
+                others: { $max: { $cond: [{ $ne: ["$owner", owner] }, 1, 0] } },
+              },
             },
-          },
-          {
-            $group: {
-              _id: "$_id.catalog",
-              count: { $sum: 1 },
-              mineCount: { $sum: "$mine" },
-              others: { $max: "$others" },
+            {
+              $group: {
+                _id: "$_id.catalog",
+                count: { $sum: 1 },
+                mineCount: { $sum: "$mine" },
+                others: { $max: "$others" },
+              },
             },
-          },
-          { $sort: { _id: 1 } },
-        ],
-        // The catalog+videoId+owner index holds every field used here, so the
-        // overview reads the small index entries, never the video documents.
-        { allowDiskUse: true, hint: CATALOG_OVERVIEW_INDEX }
-      )
-      .toArray();
-    return {
-      status: 200,
-      body: {
-        catalogs: rows.map((r) => ({
-          name: r._id,
-          count: r.count,
-          mine: r.mineCount > 0,
-          mineCount: r.mineCount, // videos this room imported (what Delete removes)
-          others: r.others === 1, // other rooms' videos are in it (shared with this room)
-          // This room shares its part with the others (only meaningful while sharing is off).
-          sharing: shared || (r.mineCount > 0 && Boolean(shares?.mine?.has(r._id))),
-        })),
-      },
-    };
+            { $sort: { _id: 1 } },
+          ],
+          // The catalog+videoId+owner index holds every field used here, so the
+          // overview reads the small index entries, never the video documents.
+          { allowDiskUse: true, hint: CATALOG_OVERVIEW_INDEX }
+        )
+        .toArray();
+      return rows.map((r) => ({
+        name: r._id,
+        count: r.count,
+        mine: r.mineCount > 0,
+        mineCount: r.mineCount, // videos this room imported (what Delete removes)
+        others: r.others === 1, // other rooms' videos are in it (shared with this room)
+        // This room shares its part with the others (only meaningful while sharing is off).
+        sharing: shared || (r.mineCount > 0 && Boolean(shares?.mine?.has(r._id))),
+      }));
+    });
+    return { status: 200, body: { catalogs } };
   }
 
   const filter =
@@ -635,7 +668,7 @@ export default async function handler(req, res) {
     let result;
     if (req.method === "GET") {
       const { flags, shares } = await sharing();
-      result = await handleList(catalog, owner, req.query, flags, shares);
+      result = await handleList(catalog, owner, req.query, flags, shares, { cache: await getOverviewCache() });
     } else if (req.method === "DELETE") {
       const { flags, rooms, shares } = await sharing();
       result = await handleDelete(catalog, owner, req.query, flags, { rooms, shares });
@@ -649,6 +682,10 @@ export default async function handler(req, res) {
     } else {
       res.setHeader("Allow", "GET, POST, DELETE");
       return res.status(405).json({ error: "Method not allowed" });
+    }
+    // Anything but reading (or a read-only YouTube page) may have changed the lists.
+    if (req.method !== "GET" && result.status < 400 && req.body?.readOnly !== true) {
+      await savedListsChanged(await getOverviewCache());
     }
     return res.status(result.status).json(result.body);
   } catch (error) {

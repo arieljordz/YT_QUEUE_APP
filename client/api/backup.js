@@ -216,12 +216,16 @@ async function clearDatabase(db, { confirm }) {
 /** Core logic, separated from the HTTP layer. */
 export async function handleBackup(db, body) {
   const { action } = body ?? {};
-  if (action === "clear") return clearDatabase(db, body);
+  if (action === "clear" || action === "restoreFinish") {
+    const result = action === "clear" ? await clearDatabase(db, body) : await restoreFinish(db, body);
+    // The saved lists are not what the cached overviews were made from any more.
+    if (result.status === 200) await db.collection(COLLECTIONS.overviewCache).deleteMany({}).catch(() => {});
+    return result;
+  }
   if (action === "info") return info(db);
   if (action === "export") return exportPage(db, body);
   if (action === "restoreStart") return restoreStart(db);
   if (action === "restoreChunk") return restoreChunk(db, body);
-  if (action === "restoreFinish") return restoreFinish(db, body);
   return bad("Unknown action");
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import useLocalStorage from "./useLocalStorage";
 import { getVideoDetails } from "../api/youtube";
+import { useLibraryVideos } from "../lib/libraryStore";
 
 const BATCH = 50; // the most ids one YouTube lookup takes (and costs 1 quota unit)
 
@@ -41,7 +42,7 @@ export function useEmbeddableCache() {
  * can be tagged "YouTube only". Each video is asked about once per visit.
  */
 export function useEmbeddableLookup() {
-  const [library] = useLocalStorage("videoLibrary", []);
+  const library = useLibraryVideos();
   const [queue] = useLocalStorage("videoQueue", []);
   const { cache, record } = useEmbeddableCache();
   const triedRef = useRef(new Set());

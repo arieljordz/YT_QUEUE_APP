@@ -4,6 +4,7 @@ import { FaBookOpen, FaCheck, FaLock, FaSearch, FaShareAlt, FaTrash } from "reac
 import useLocalStorage from "../../hooks/useLocalStorage";
 import useFeatureFlags from "../../hooks/useFeatureFlags";
 import { mergeLibrary } from "../../lib/library";
+import { updateLibrary, useLibraryVideos } from "../../lib/libraryStore";
 import {
   deleteCatalog,
   getCatalogIds,
@@ -75,7 +76,7 @@ function SavedLists() {
   const [syncCode] = useLocalStorage("syncCode", "");
   const { flags } = useFeatureFlags();
   const cacheKey = flags.shareSavedLists || !syncCode ? syncCode : `${syncCode}:own`;
-  const [library, setLibrary] = useLocalStorage("videoLibrary", []);
+  const library = useLibraryVideos();
   const libraryIds = useMemo(() => new Set(library.map((v) => v.id.videoId)), [library]);
 
   // null = loading (nothing cached yet)
@@ -197,7 +198,7 @@ function SavedLists() {
       setIdsByName((prev) => ({ ...prev, [name]: { count, ids } }));
       // Only the videos that are not in the library yet.
       const missing = videos.filter((v) => !libraryIds.has(v.id.videoId));
-      setLibrary((prev) => mergeLibrary(prev, missing));
+      updateLibrary((s) => ({ videos: mergeLibrary(s.videos, missing) }));
       notify.catalog.added(missing.length, name);
       setConfirming(null);
     } catch (err) {
