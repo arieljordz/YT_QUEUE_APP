@@ -26,17 +26,26 @@ function PlayerPage({ roomName, onSignedOut, inBackground = false }) {
   const [volume] = useLocalStorage(VOLUME_KEY, DEFAULT_VOLUME);
   const [isMuted] = useLocalStorage(MUTED_KEY, false);
 
-  const reportProgress = useProgressReporter();
+  // Only one device plays a room at a time; the others wait or take over.
+  const { status, takeOver, recheck, playerId } = usePlayerLease(onSignedOut);
+  const active = status === "active";
+
+  const reportProgress = useProgressReporter(playerId);
   // Where the room's last player got to (maybe on another device), so this one
   // picks the song up there instead of from the start.
   const [lastProgress] = useLocalStorage(PROGRESS_KEY, null);
 
+  // Another player is reporting progress: it most likely took over from this
+  // one. Check now instead of at the next lease renewal (up to 20 s of both
+  // devices playing). The server's answer decides; a false alarm costs one request.
+  const otherPlayerSnapshot =
+    lastProgress?.playerId && lastProgress.playerId !== playerId ? lastProgress.id : null;
+  useEffect(() => {
+    if (otherPlayerSnapshot) recheck();
+  }, [otherPlayerSnapshot, recheck]);
+
   const currentVideo = queue[0] ?? null;
   const nextVideo = queue[1] ?? null;
-
-  // Only one device plays a room at a time; the others wait or take over.
-  const { status, takeOver } = usePlayerLease(onSignedOut);
-  const active = status === "active";
 
   // Hidden behind another tab, the "moved" notice below can't be seen: say it in a toast.
   const moved = status === "moved";

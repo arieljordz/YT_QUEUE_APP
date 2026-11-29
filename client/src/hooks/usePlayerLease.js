@@ -34,6 +34,8 @@ const isHidden = () => document.visibilityState === "hidden";
  *   status: "checking" | "active" | "busy" (another device was already playing)
  *           | "moved" (another device took over from this one)
  *   takeOver(): make this tab the room's player.
+ *   recheck(): while active, ask the server at once whether this tab still is.
+ *   playerId: this tab's lease id.
  * If the server can't be reached the player keeps playing (fails open).
  * onSignedOut() is called when the room session is gone.
  *
@@ -107,5 +109,10 @@ export default function usePlayerLease(onSignedOut) {
   }, [status, claim]);
 
   const takeOver = useCallback(() => claim({ takeover: true }), [claim]);
-  return { status, takeOver };
+  // Ask the server again now, without waiting for the next renewal (e.g.
+  // another player reported progress, so this one was probably taken over).
+  const recheck = useCallback(() => {
+    if (statusRef.current === "active") claim();
+  }, [claim]);
+  return { status, takeOver, recheck, playerId };
 }

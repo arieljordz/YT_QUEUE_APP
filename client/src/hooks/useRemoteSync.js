@@ -42,8 +42,8 @@ async function callQueueApi(body, signal) {
  * Sends where the player is in the video, for the other devices' "Now playing"
  * card. Best effort: a lost update is corrected by the next one.
  */
-export function pushProgress({ id, queueId, position, duration, playing }) {
-  return callQueueApi({ progress: { id, queueId, position, duration, playing } }).catch(() => {});
+export function pushProgress({ id, queueId, position, duration, playing, playerId }) {
+  return callQueueApi({ progress: { id, queueId, position, duration, playing, playerId } }).catch(() => {});
 }
 
 /**
@@ -151,6 +151,7 @@ export default function useRemoteSync() {
               position: remote.position,
               duration: remote.duration,
               playing: remote.playing,
+              playerId: remote.playerId,
               at,
             }
       );

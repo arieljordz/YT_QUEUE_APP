@@ -7,8 +7,10 @@ import { PROGRESS_KEY, makeSnapshot, needsNewSnapshot, positionNow } from "../li
  * For the player: returns report(reading), to call with what the YouTube player
  * says ({ queueId, position, duration, playing }) as often as you like. Only
  * readings that change the picture are saved (this device) and sent (other devices).
+ * `playerId` (this tab's player lease id) goes with each one, so a player that
+ * was taken over sees that another one is reporting.
  */
-export function useProgressReporter() {
+export function useProgressReporter(playerId) {
   const [syncCode] = useLocalStorage("syncCode", "");
   const [, setProgress] = useLocalStorage(PROGRESS_KEY, null);
   const syncRef = useRef(syncCode);
@@ -31,7 +33,7 @@ export function useProgressReporter() {
 
   const publish = useCallback(
     (reading, now = Date.now()) => {
-      const snapshot = makeSnapshot(reading, now);
+      const snapshot = makeSnapshot({ ...reading, playerId }, now);
       lastRef.current = snapshot;
       setProgress(snapshot);
       if (syncRef.current) {
@@ -39,7 +41,7 @@ export function useProgressReporter() {
         send();
       }
     },
-    [setProgress, send]
+    [setProgress, send, playerId]
   );
 
   const report = useCallback(

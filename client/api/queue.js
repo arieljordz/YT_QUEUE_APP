@@ -7,7 +7,7 @@
 //   { push: { queue, isPaused, isRepeat, volume?, isMuted? } } -> save: { rev }
 //     volume (0-100) and isMuted are optional: older copies of the app leave
 //     the saved values as they are.
-//   { progress: { id, queueId, position, duration, playing } } -> { ok }
+//   { progress: { id, queueId, position, duration, playing, playerId? } } -> { ok }
 //     Where the player is in the current video. Saved apart from the queue
 //     (no new rev), and sent back with every poll as "progress", with "age"
 //     = how many ms ago it was saved, so each device can place it on its own clock.
@@ -15,6 +15,7 @@
 // re-queue feature): it is ignored on save and always answered as empty.
 import { getDb, getRoomQueues, slimQueueItem } from "./_db.js";
 import { readCookie, requireRoom, touchPresence } from "./_session.js";
+import { isPlayerId } from "./_player.js";
 
 const MAX_ITEMS = 5000;
 const isVolume = (v) => Number.isInteger(v) && v >= 0 && v <= 100;
@@ -47,7 +48,17 @@ function cleanProgress(p) {
   if (!isShortId(p?.id) || !isShortId(p.queueId) || !isSeconds(p.position) || !isSeconds(p.duration) || typeof p.playing !== "boolean") {
     return null;
   }
-  return { id: p.id, queueId: p.queueId, position: p.position, duration: p.duration, playing: p.playing };
+  if (p.playerId !== undefined && !isPlayerId(p.playerId)) return null;
+  return {
+    id: p.id,
+    queueId: p.queueId,
+    position: p.position,
+    duration: p.duration,
+    playing: p.playing,
+    // The player tab that sent it, so a player that was taken over notices
+    // another one reporting (older copies of the app leave it out).
+    ...(p.playerId !== undefined && { playerId: p.playerId }),
+  };
 }
 
 /** The saved progress as sent to devices, or undefined when there is none. */
