@@ -297,6 +297,8 @@ function Queue({
         </div>
       ) : (
         <>
+          {/* On phones Now playing and the Up next header stick together under the header. */}
+          <div className="queue-sticky">
           <NowPlaying
             video={current}
             isPaused={isPaused}
@@ -326,6 +328,7 @@ function Queue({
                 <MdPlaylistRemove size={18} aria-hidden="true" /> <span>Clear queue</span>
               </button>
             </div>
+          </div>
           </div>
 
           {upNext.length === 0 ? (

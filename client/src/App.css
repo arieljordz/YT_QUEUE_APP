@@ -1465,14 +1465,16 @@
     padding-block: 0.5rem;
     background: var(--bs-body-bg);
   }
-  /* Queue: the Now playing card stays under the header while Up next scrolls.
-     A page-colored band around it hides rows passing through the gap above it. */
-  .home-content .now-card {
+  /* Queue: the Now playing card and the Up next header (with Clear queue) stay
+     under the header as one block while the list scrolls. */
+  .home-content .queue-sticky {
     position: sticky;
-    top: calc(var(--app-header-height, 52px) + 0.5rem);
+    top: var(--app-header-height, 52px);
     z-index: 1020;
-    box-shadow: 0 0 0 0.5rem var(--bs-body-bg);
+    padding-top: 0.5rem;
+    background: var(--bs-body-bg);
   }
+  .home-content .queue-sticky .queue-header { margin-bottom: 0; padding-bottom: 0.6rem; }
   /* In the Library the chips and toolbar stick as one block (.lib-sticky). */
   .home-content .lib-sticky .lib-toolbar { position: static; padding-block: 0; }
   .home-content .lib-sticky .lib-chips { margin-bottom: 0.5rem; }
