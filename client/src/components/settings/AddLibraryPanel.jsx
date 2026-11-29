@@ -3,6 +3,7 @@ import { notify } from "../../lib/notify";
 import { FaBookOpen, FaCheck, FaLock, FaSearch, FaShareAlt, FaTrash } from "react-icons/fa";
 import useLocalStorage from "../../hooks/useLocalStorage";
 import useFeatureFlags from "../../hooks/useFeatureFlags";
+import ClearLibrarySection from "./ClearLibrarySection";
 import { mergeLibrary } from "../../lib/library";
 import { searchWords } from "../../lib/sort";
 import { updateLibrary, useLibraryVideos } from "../../lib/libraryStore";
@@ -67,10 +68,17 @@ function ConfirmBox({ tone, message, label, busyLabel, icon, running, busy, onCo
  * With the "shareSavedLists" flag off the server sends only this room's own
  * lists, so they are cached apart from the shared view, and the panel starts
  * over (key) when the flag changes while it is open.
+ *
+ * Clear library sits at the bottom (see ClearLibrarySection).
  */
 export default function AddLibraryPanel() {
   const { flags } = useFeatureFlags();
-  return <SavedLists key={flags.shareSavedLists ? "shared" : "own"} />;
+  return (
+    <>
+      <SavedLists key={flags.shareSavedLists ? "shared" : "own"} />
+      <ClearLibrarySection />
+    </>
+  );
 }
 
 function SavedLists() {

@@ -157,7 +157,7 @@ function Home({ libraryApi, roomName, onSignedOut }) {
   );
   const online = useOnlineStatus();
   const { record: recordEmbeddable, youtubeOnlyIds } = useEmbeddableCache();
-  const { library, addToLibrary, syncCode, clearLibrary, removeManyFromLibrary } = libraryApi;
+  const { library, addToLibrary, syncCode, removeManyFromLibrary } = libraryApi;
   const searchAbortRef = useRef(null);
 
   useEffect(() => () => searchAbortRef.current?.abort(), []);
@@ -300,13 +300,6 @@ function Home({ libraryApi, roomName, onSignedOut }) {
     [setQueue, setIsPaused]
   );
 
-  const handleClearLibrary = useCallback(async () => {
-    const ok = await clearLibrary();
-    if (ok) notify.library.deleted();
-    else notify.library.deleteFailed();
-    return ok;
-  }, [clearLibrary]);
-
   const handleDeleteMatches = useCallback(
     (videos) => {
       const ids = videos.map((v) => v.id.videoId);
@@ -446,7 +439,6 @@ function Home({ libraryApi, roomName, onSignedOut }) {
               library={library}
               onAdd={addToQueue}
               onAddAll={addAllToQueue}
-              onClearLibrary={handleClearLibrary}
               onDeleteMatches={handleDeleteMatches}
               queuedIds={queuedIds}
               youtubeOnlyIds={youtubeOnlyIds}

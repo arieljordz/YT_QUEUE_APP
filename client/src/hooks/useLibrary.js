@@ -48,6 +48,37 @@ function applyChanges(library, changes, hidden) {
 }
 
 /**
+ * Clear library (Settings > Library): deletes every video in the library, in
+ * a room (`syncCode`) for every device. Saved lists and playlists stay.
+ * Resolves to true on success; in a room, a failed server call leaves the
+ * library untouched and resolves to false.
+ */
+export async function clearLibrary(syncCode) {
+  if (syncCode) {
+    try {
+      const response = await fetch("/api/library", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ v: 2, clear: true }),
+      });
+      if (!response.ok) return false;
+      const { epoch: newEpoch } = await response.json();
+      updateLibrary((s) => ({
+        videos: [],
+        removals: [],
+        syncedIds: [],
+        epoch: Number.isInteger(newEpoch) ? newEpoch : s.epoch,
+      }));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  updateLibrary(() => ({ videos: [] }));
+  return true;
+}
+
+/**
  * The library is every video the user has ever added to the queue. It is kept
  * in this browser (IndexedDB, see libraryStore) and, in a room, synced with the
  * room's copy on the server (/api/library) so every device ends up with the
@@ -58,7 +89,7 @@ function applyChanges(library, changes, hidden) {
  * gets back what changed since its last sync (`since`), a page at a time. A
  * device that never synced downloads the whole library in pages.
  *
- * Merging is a union, so videos are never lost. "Delete all" empties the server
+ * Merging is a union, so videos are never lost. Clear library empties the server
  * copy first and bumps the room's epoch, which makes every other device drop
  * its copy and download the (now empty) library again.
  */
@@ -109,7 +140,7 @@ export default function useLibrary() {
   // "off" | "syncing" | "synced" | "unavailable" | "error"
   const [status, setStatus] = useState("off");
   // True while the whole library is downloading, page by page (first sync, or
-  // after Delete all on another device), for the library's loading spinner.
+  // after Clear library on another device), for the library's loading spinner.
   const [downloading, setDownloading] = useState(false);
 
   // Videos saved before titles were decoded still show "&#39;" and the like:
@@ -131,7 +162,7 @@ export default function useLibrary() {
     []
   );
 
-  // Removes several videos at once (Delete all with a search: the matches).
+  // Removes several videos at once (Delete selected).
   const removeManyFromLibrary = useCallback(
     (videoIds) => {
       const gone = new Set(videoIds);
@@ -266,33 +297,6 @@ export default function useLibrary() {
     return () => clearTimeout(timer);
   }, [ready, syncCode, unsentCount, pendingRemovals.length, sync]);
 
-  // Deletes the whole library. Resolves to true on success; in a room, a
-  // failed server call leaves the library untouched and resolves to false.
-  const clearLibrary = useCallback(async () => {
-    if (syncCode) {
-      try {
-        const response = await fetch("/api/library", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ v: 2, clear: true }),
-        });
-        if (!response.ok) return false;
-        const { epoch: newEpoch } = await response.json();
-        updateLibrary((s) => ({
-          videos: [],
-          removals: [],
-          syncedIds: [],
-          epoch: Number.isInteger(newEpoch) ? newEpoch : s.epoch,
-        }));
-        return true;
-      } catch {
-        return false;
-      }
-    }
-    updateLibrary(() => ({ videos: [] }));
-    return true;
-  }, [syncCode]);
-
   const retrySync = useCallback(() => sync(), [sync]);
 
   return {
@@ -305,7 +309,6 @@ export default function useLibrary() {
     // Also while the saved library is being read at start-up.
     downloading: downloading || !ready,
     retrySync,
-    clearLibrary,
     removeManyFromLibrary,
   };
 }

@@ -34,7 +34,7 @@ const SECTIONS = [
     title: "Library",
     flags: [
       { name: "librarySearchAutofocus", label: "Focus the search box", description: "Put the cursor in the Library search box when the Library tab opens. Off: nothing is focused (no keyboard popping up on phones)." },
-      { name: "deleteAllButton", label: "Delete all button", description: "Show the Delete all button above the Library list." },
+      { name: "deleteAllButton", label: "Clear library", description: "Show Clear library in Settings > Library: deletes every video in the library (saved lists and playlists stay)." },
       { name: "librarySelection", label: "Library video selection", description: "Show a checkbox on each video in the Library, plus Select all." },
       { name: "deleteSelectedButton", label: "Delete selected button", description: "Show the Delete selected button above the Library list (works with Library video selection)." },
       { name: "deleteListButton", label: "Delete list button", description: "Show the trash button on each saved list in Add Library." },

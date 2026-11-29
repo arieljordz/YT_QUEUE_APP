@@ -180,7 +180,7 @@ async function restoreFinish(db, { counts: fileCounts }) {
 /**
  * Deletes everything but the rooms and the admin password. Each room loses its
  * queue, player position, favorites and history, and its library epoch goes up
- * (like Delete all in library.js), so devices drop their copy of the library
+ * (like Clear library in library.js), so devices drop their copy of the library
  * instead of sending it back. Feature flags go back to their defaults.
  */
 async function clearDatabase(db, { confirm }) {

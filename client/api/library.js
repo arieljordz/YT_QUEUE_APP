@@ -22,9 +22,9 @@
 //
 // Removing single videos: a device that has not yet heard about a removal
 // (its `since` is before the removal) cannot add that video back. One that has
-// heard about it can add it again normally. Removals (and Delete all) are
+// heard about it can add it again normally. Removals (and Clear library) are
 // refused unless their feature flag (see flags.js) is on for the room. Videos
-// removed one by one (Delete selected, or Delete all with a search) are also
+// removed one by one (Delete selected) are also
 // deleted from this room's saved lists (saved_list_videos) and taken out of its
 // playlists (room_playlists); deleting the whole library touches neither.
 //
@@ -172,7 +172,7 @@ export async function handleLibrary({ rooms, videos, catalog, overviewCache, pla
   }
 
   if (body.clear === true) {
-    if (!flags.deleteAllButton) return { status: 403, body: { error: "Delete all is turned off" } };
+    if (!flags.deleteAllButton) return { status: 403, body: { error: "Clear library is turned off" } };
     room = await rooms.findOneAndUpdate(
       { _id: roomId },
       { $inc: { libraryEpoch: 1 }, $set: { libraryMoved: true } },
@@ -198,8 +198,8 @@ export async function handleLibrary({ rooms, videos, catalog, overviewCache, pla
   const isCurrent = epoch === "join" || epoch === serverEpoch || (epoch == null && serverEpoch === 0);
   const from = isCurrent ? since : 0;
   if (isCurrent) {
-    // Removing only counts while the Delete all or Delete selected flag is on.
-    const allowed = flags.deleteAllButton || flags.deleteSelectedButton ? removed : [];
+    // Removing videos one by one only counts while the Delete selected flag is on.
+    const allowed = flags.deleteSelectedButton ? removed : [];
     const removedIds = await applyChanges(rooms, videos, roomId, { added, removed: allowed, since });
     if (catalog && removedIds.length > 0) {
       const { deletedCount } = await catalog.deleteMany({ owner: roomId, "video.id.videoId": { $in: removedIds } });
