@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import {
   FaArrowLeft,
@@ -119,6 +119,26 @@ function PlaylistDetail({
   const totalSeconds = available.reduce((sum, v) => sum + (durations[v.id.videoId] ?? 0), 0);
   const missing = videoIds.length - available.length;
 
+  // Once the big title has scrolled up under the sticky bar, the bar shows the
+  // playlist's name. Capture catches the page scrolling and the wide-screen panel.
+  const barRef = useRef(null);
+  const titleRef = useRef(null);
+  const [titleHidden, setTitleHidden] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      if (!barRef.current || !titleRef.current) return;
+      const barBottom = barRef.current.getBoundingClientRect().bottom;
+      setTitleHidden(titleRef.current.getBoundingClientRect().bottom <= barBottom);
+    };
+    check();
+    document.addEventListener("scroll", check, { capture: true, passive: true });
+    window.addEventListener("resize", check);
+    return () => {
+      document.removeEventListener("scroll", check, { capture: true });
+      window.removeEventListener("resize", check);
+    };
+  }, []);
+
   const handleDragEnd = useCallback(
     (result) => {
       if (!result.destination || result.destination.index === result.source.index) return;
@@ -139,16 +159,22 @@ function PlaylistDetail({
   return (
     <section>
       {/* Sticks under the header, so the way back is always in reach. */}
-      <div className="pl-back-bar">
+      <div className="pl-back-bar" ref={barRef}>
         <button type="button" className="btn btn-sm btn-link pl-back px-0" onClick={onBack}>
           <FaArrowLeft aria-hidden="true" /> All playlists
         </button>
+        {/* A copy of the title for sight only; screen readers have the heading below. */}
+        <span className={`pl-back-title${titleHidden ? " is-shown" : ""}`} aria-hidden="true">
+          {playlist.name}
+        </span>
       </div>
 
       <div className="pl-header">
         <PlaylistCover videos={available} className="pl-header-cover" />
         <div className="min-w-0 flex-grow-1">
-          <h2 className="pl-header-title">{playlist.name}</h2>
+          <h2 className="pl-header-title" ref={titleRef}>
+            {playlist.name}
+          </h2>
           {playlist.description && <p className="pl-header-description">{playlist.description}</p>}
           <div className="yq-meta">{meta.join(" · ")}</div>
           <div className="pl-actions">
