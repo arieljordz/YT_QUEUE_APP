@@ -1470,6 +1470,14 @@
     padding-block: 0.5rem;
     background: var(--bs-body-bg);
   }
+  /* Queue: the Now playing card stays under the header while Up next scrolls.
+     A page-colored band around it hides rows passing through the gap above it. */
+  .home-content .now-card {
+    position: sticky;
+    top: calc(var(--app-header-height, 52px) + 0.5rem);
+    z-index: 1020;
+    box-shadow: 0 0 0 0.5rem var(--bs-body-bg);
+  }
   /* In the Library the chips and toolbar stick as one block (.lib-sticky). */
   .home-content .lib-sticky .lib-toolbar { position: static; padding-block: 0; }
   .home-content .lib-sticky .lib-chips { margin-bottom: 0.5rem; }
