@@ -6,7 +6,7 @@ import { MdQueueMusic } from "react-icons/md";
 import AppTabs from "../layout/AppTabs";
 import useOnlineStatus from "../../hooks/useOnlineStatus";
 import { useEmbeddableCache } from "../../hooks/useEmbeddable";
-import { TAB_ICONS } from "../../lib/tabIcons";
+import { TAB_ICONS, TAB_OUTLINE_ICONS } from "../../lib/tabIcons";
 import VideoList from "../videos/VideoList";
 import Queue from "../queue/Queue";
 import Library from "../library/Library";
@@ -372,16 +372,16 @@ function Home({ libraryApi, roomName, onSignedOut }) {
             active={tab}
             onSelect={selectTab}
             tabs={[
-              { key: "library", label: "Library", icon: TAB_ICONS.library, count: library.length },
+              { key: "library", label: "Library", icon: TAB_ICONS.library, outlineIcon: TAB_OUTLINE_ICONS.library, count: library.length },
               ...(flags.personalPlaylists
-                ? [{ key: "playlists", label: "Playlists", icon: TAB_ICONS.playlists, count: playlists.length }]
+                ? [{ key: "playlists", label: "Playlists", icon: TAB_ICONS.playlists, outlineIcon: TAB_OUTLINE_ICONS.playlists, count: playlists.length }]
                 : []),
-              ...(wideScreen ? [] : [{ key: "queue", label: "Queue", icon: TAB_ICONS.queue, count: queue.length }]),
-              { key: "search", label: "Search", icon: TAB_ICONS.search },
+              ...(wideScreen ? [] : [{ key: "queue", label: "Queue", icon: TAB_ICONS.queue, outlineIcon: TAB_OUTLINE_ICONS.queue, count: queue.length }]),
+              { key: "search", label: "Search", icon: TAB_ICONS.search, outlineIcon: TAB_OUTLINE_ICONS.search },
               {
                 key: "player",
                 label: "Player",
-                icon: TAB_ICONS.player,
+                icon: TAB_ICONS.player, outlineIcon: TAB_OUTLINE_ICONS.player,
                 title: playerHere
                   ? "Watch here; it keeps playing while you use the other tabs"
                   : "Play in a new browser tab or here in this page",

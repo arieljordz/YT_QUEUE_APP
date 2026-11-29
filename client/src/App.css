@@ -255,6 +255,11 @@
   font-size: 1.25rem;
 }
 
+/* Tabs with two icons (AppTabs' outlineIcon): the filled one, except in the
+   phone's bottom bar where tabs that aren't open show the outline. */
+.app-tabs .tab-icon-filled { display: inline-flex; }
+.app-tabs .tab-icon-outline { display: none; }
+
 .app-tabs .tab-label {
   display: inline-flex;
   align-items: center;
@@ -1400,9 +1405,20 @@
     border-bottom: 0;
     border-top: 1px solid var(--yq-border);
   }
-  .app-tabs.home-tabs .nav-link { min-height: 3.5rem; padding: 0.45rem 0.15rem 0.4rem; }
-  /* The red marker sits on the bar's top edge instead of under the label. */
-  .app-tabs.home-tabs .nav-link.active::after { top: -1px; bottom: auto; border-radius: 0 0 3px 3px; }
+  /* No marker line: the open tab shows a filled icon with a bright, bold label;
+     the others are outlined and dimmed. A tab shrinks a little while pressed. */
+  .app-tabs.home-tabs .nav-link {
+    min-height: 3.5rem;
+    padding: 0.45rem 0.15rem 0.4rem;
+    color: var(--yq-muted);
+    transition: color 0.15s, transform 0.1s ease;
+  }
+  .app-tabs.home-tabs .nav-link.active { color: var(--yq-text); font-weight: 700; }
+  .app-tabs.home-tabs .nav-link.active::after { content: none; }
+  .app-tabs.home-tabs .nav-link:active { transform: scale(0.92); }
+  .app-tabs.home-tabs .tab-icon { font-size: 1.5rem; }
+  .app-tabs.home-tabs .nav-link:not(.active) .tab-icon-filled { display: none; }
+  .app-tabs.home-tabs .nav-link:not(.active) .tab-icon-outline { display: inline-flex; }
   /* Room at the end of the page so the last row isn't hidden behind the bar. */
   .home-main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 
@@ -1420,4 +1436,8 @@
     padding-block: 0.5rem;
     background: var(--bs-body-bg);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-tabs.home-tabs .nav-link { transition: none; }
+  .app-tabs.home-tabs .nav-link:active { transform: none; }
 }

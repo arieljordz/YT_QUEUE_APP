@@ -3,7 +3,9 @@ import { MdOpenInNew } from "react-icons/md";
 
 /**
  * The tab bar of the home page.
- * tabs: [{ key, label, shortLabel?, icon, count?, href?, title? }]. A tab with
+ * tabs: [{ key, label, shortLabel?, icon, outlineIcon?, count?, href?, title? }].
+ * `outlineIcon`, when given, stands in for `icon` while the tab isn't open (only
+ * in the phone's bottom bar; see App.css). A tab with
  * `href` is a link that opens in a new browser tab (the player); the others
  * switch `active`. On a phone the tabs share one row, each with its icon above
  * a label (`shortLabel` there, when given). Also used by Settings.
@@ -11,10 +13,19 @@ import { MdOpenInNew } from "react-icons/md";
 function AppTabs({ tabs, active, onSelect, className = "", ariaLabel }) {
   return (
     <ul className={`nav app-tabs flex-nowrap mb-3 ${className}`} aria-label={ariaLabel}>
-      {tabs.map(({ key, label, shortLabel, icon, count, href, title }) => {
+      {tabs.map(({ key, label, shortLabel, icon, outlineIcon, count, href, title }) => {
         const content = (
           <>
-            <span className="tab-icon">{icon}</span>
+            <span className="tab-icon">
+              {outlineIcon ? (
+                <>
+                  <span className="tab-icon-filled">{icon}</span>
+                  <span className="tab-icon-outline">{outlineIcon}</span>
+                </>
+              ) : (
+                icon
+              )}
+            </span>
             <span className="tab-label">
               {shortLabel ? (
                 <>
