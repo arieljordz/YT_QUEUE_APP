@@ -24,8 +24,9 @@
 // (its `since` is before the removal) cannot add that video back. One that has
 // heard about it can add it again normally. Removals (and Delete all) are
 // refused unless their feature flag (see flags.js) is on for the room. Videos
-// removed one by one are also deleted from this room's saved lists
-// (saved_list_videos); deleting the whole library does not touch them.
+// removed one by one (Delete selected, or Delete all with a search) are also
+// deleted from this room's saved lists (saved_list_videos) and taken out of its
+// playlists (room_playlists); deleting the whole library touches neither.
 //
 // Rooms from before this format kept the library as one array in the room
 // document (rooms.library). The first request moves it here inside the
@@ -36,6 +37,7 @@ import { getAppFlags } from "./flags.js";
 import { requireRoom } from "./_session.js";
 import {
   getOverviewCache,
+  getPlaylists,
   getSavedListVideos,
   getRoomLibrary,
   getRooms,
@@ -152,7 +154,7 @@ async function applyChanges(rooms, videos, roomId, { added, removed, since }) {
 }
 
 /** Core logic, separated from the HTTP layer so it can be tested with any collections. */
-export async function handleLibrary({ rooms, videos, catalog, overviewCache }, roomId, body, flags) {
+export async function handleLibrary({ rooms, videos, catalog, overviewCache, playlists }, roomId, body, flags) {
   if (body?.v !== 2) {
     return { status: 409, body: { error: "Reload the app to sync the library", upgrade: true } };
   }
@@ -203,6 +205,13 @@ export async function handleLibrary({ rooms, videos, catalog, overviewCache }, r
       const { deletedCount } = await catalog.deleteMany({ owner: roomId, "video.id.videoId": { $in: removedIds } });
       if (deletedCount > 0 && overviewCache) await savedListsChanged(overviewCache);
     }
+    // updatedAt stays as it is, so the playlists keep their order.
+    if (playlists && removedIds.length > 0) {
+      await playlists.updateMany(
+        { roomId, videoIds: { $in: removedIds } },
+        { $pull: { videoIds: { $in: removedIds } } }
+      );
+    }
   }
 
   // Removal markers come along even in a full download: a video this device
@@ -237,6 +246,7 @@ export default async function handler(req, res) {
       videos: await getRoomLibrary(),
       catalog: await getSavedListVideos(),
       overviewCache: await getOverviewCache(),
+      playlists: await getPlaylists(),
     };
     const result = await handleLibrary(cols, roomId, req.body, await getAppFlags());
     return res.status(result.status).json(result.body);

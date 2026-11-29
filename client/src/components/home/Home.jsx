@@ -65,7 +65,7 @@ function Home({ libraryApi, roomName, onSignedOut }) {
   const [details, setDetails] = useState(() => new Map());
   const [selectedTab, setTab] = useState("library");
   const { flags } = useFeatureFlags();
-  const { playlists } = usePlaylists();
+  const { playlists, dropVideos: dropFromPlaylists } = usePlaylists();
   const wideScreen = useMediaQuery(QUEUE_PANEL_QUERY);
   // While typing on a phone the bottom tab bar is hidden (it would ride on the keyboard).
   const keyboardOpen = useKeyboardOpen();
@@ -309,11 +309,13 @@ function Home({ libraryApi, roomName, onSignedOut }) {
 
   const handleDeleteMatches = useCallback(
     (videos) => {
-      removeManyFromLibrary(videos.map((v) => v.id.videoId));
+      const ids = videos.map((v) => v.id.videoId);
+      removeManyFromLibrary(ids);
+      dropFromPlaylists(ids);
       notify.library.videosDeleted(videos.length);
       return true;
     },
-    [removeManyFromLibrary]
+    [removeManyFromLibrary, dropFromPlaylists]
   );
 
   // Play playlist: the queue becomes the playlist's videos, in its order. The

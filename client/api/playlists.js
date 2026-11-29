@@ -3,8 +3,9 @@
 //   { _id, roomId, name, description, videoIds: [id], createdAt, updatedAt }
 //
 // A playlist only keeps the ids of Library videos, in playback order; the videos
-// themselves stay in the library (library.js). A video removed from the library
-// keeps its id here and the app shows it as unavailable.
+// themselves stay in the library (library.js). Videos deleted from the library
+// one by one (Delete selected) are taken out of the playlists by library.js;
+// after Delete all their ids stay here and the app shows them as unavailable.
 //
 // Every request needs the Personal playlists feature flag (see flags.js).
 //

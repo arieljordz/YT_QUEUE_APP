@@ -118,5 +118,24 @@ export default function usePlaylists() {
     [commit]
   );
 
-  return { playlists, createPlaylist, updatePlaylist, deletePlaylist };
+  /**
+   * Takes videos deleted from the library out of every playlist on this
+   * device. In a room the server does the same with the library sync
+   * (library.js), so nothing is sent from here.
+   */
+  const dropVideos = useCallback(
+    (videoIds) => {
+      const gone = new Set(videoIds);
+      setPlaylists((prev) =>
+        prev.map((p) =>
+          p.videoIds.some((id) => gone.has(id))
+            ? { ...p, videoIds: p.videoIds.filter((id) => !gone.has(id)) }
+            : p
+        )
+      );
+    },
+    [setPlaylists]
+  );
+
+  return { playlists, createPlaylist, updatePlaylist, deletePlaylist, dropVideos };
 }
