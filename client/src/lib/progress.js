@@ -17,6 +17,23 @@ export function positionNow(snapshot, queueId, isPaused, now = Date.now()) {
   return Math.min(Math.max(position, 0), snapshot.duration);
 }
 
+// A player that opens mid-song resumes there, except right at the start (no
+// point nudging it) or in the last seconds (it would load and end at once).
+const RESUME_MIN_SECONDS = 3;
+const RESUME_END_MARGIN_SECONDS = 5;
+
+/**
+ * Where a player opening now should start the given queue entry, from the
+ * room's last snapshot (another device may have been playing it): seconds, or
+ * 0 to start from the beginning.
+ */
+export function resumePosition(snapshot, queueId, isPaused, now = Date.now()) {
+  const position = positionNow(snapshot, queueId, isPaused, now);
+  if (position === null || position < RESUME_MIN_SECONDS) return 0;
+  if (position > snapshot.duration - RESUME_END_MARGIN_SECONDS) return 0;
+  return position;
+}
+
 /** 0 -> "0:00", 83 -> "1:23", 3725 -> "1:02:05". */
 export function formatClock(seconds) {
   const total = Math.max(0, Math.floor(seconds || 0));

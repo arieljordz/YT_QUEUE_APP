@@ -46,6 +46,7 @@ const VideoPlayer = ({
   onPlayerPlay,
   onEmbedBlocked,
   onProgress,
+  startAt = 0,
 }) => {
   const queueId = video?.queueId;
   const videoId = video?.id.videoId;
@@ -71,6 +72,12 @@ const VideoPlayer = ({
   // The iframe is created once, with the song that is first in the queue. Every
   // later song is loaded by hand (below), so React never swaps the player.
   const initialVideoIdRef = useRef(videoId);
+  // That first song starts where the room's last player left it (another
+  // device, or this tab before a reload). Every later song starts from 0.
+  const [playerOpts] = useState(() => {
+    const start = videoId ? Math.floor(startAt) : 0;
+    return start > 0 ? { ...PLAYER_OPTS, playerVars: { ...PLAYER_OPTS.playerVars, start } } : PLAYER_OPTS;
+  });
   const loadedIdRef = useRef(videoId); // the song the player currently holds
   const shownQueueIdRef = useRef(queueId); // the queue entry that song belongs to
   const lastCommandRef = useRef(0);
@@ -392,7 +399,7 @@ const VideoPlayer = ({
         )}
         <YouTube
           videoId={initialVideoIdRef.current}
-          opts={PLAYER_OPTS}
+          opts={playerOpts}
           onReady={onReady}
           onEnd={handleEnd}
           onStateChange={handleStateChange}

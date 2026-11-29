@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import VideoPlayer from "./VideoPlayer";
 import useLocalStorage from "../../hooks/useLocalStorage";
 import { useProgressReporter } from "../../hooks/usePlayerProgress";
+import { PROGRESS_KEY, resumePosition } from "../../lib/progress";
 import useWakeLock from "../../hooks/useWakeLock";
 import { useRecordPlayed } from "../../hooks/useExtras";
 import { useEmbeddableCache } from "../../hooks/useEmbeddable";
@@ -26,6 +27,9 @@ function PlayerPage({ roomName, onSignedOut, inBackground = false }) {
   const [isMuted] = useLocalStorage(MUTED_KEY, false);
 
   const reportProgress = useProgressReporter();
+  // Where the room's last player got to (maybe on another device), so this one
+  // picks the song up there instead of from the start.
+  const [lastProgress] = useLocalStorage(PROGRESS_KEY, null);
 
   const currentVideo = queue[0] ?? null;
   const nextVideo = queue[1] ?? null;
@@ -120,6 +124,7 @@ function PlayerPage({ roomName, onSignedOut, inBackground = false }) {
         onPlayerPlay={() => setIsPaused(false)}
         onEmbedBlocked={(id) => recordEmbeddable([[id, false]])}
         onProgress={reportProgress}
+        startAt={currentVideo ? resumePosition(lastProgress, currentVideo.queueId, isPaused) : 0}
       />
       {isExternal && <ExternalPlaybackPanel video={currentVideo} playback={external} />}
       {!currentVideo && (
