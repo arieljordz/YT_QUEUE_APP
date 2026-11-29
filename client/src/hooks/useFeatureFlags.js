@@ -6,7 +6,6 @@ import useLocalStorage from "./useLocalStorage";
 export const FEATURE_FLAGS = {
   lightMode: true,
   darkMode: true,
-  removeButton: false,
   deleteAllButton: false,
   deleteListButton: false,
   librarySelection: false,

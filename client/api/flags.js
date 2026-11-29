@@ -13,7 +13,6 @@ import { requireAdmin } from "./_admin.js";
 export const DEFAULT_FLAGS = {
   lightMode: true,
   darkMode: true,
-  removeButton: false,
   deleteAllButton: false,
   deleteListButton: false,
   librarySelection: false,

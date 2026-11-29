@@ -1,5 +1,5 @@
-import { memo, useState } from "react";
-import { FaTrash, FaStar, FaRegStar, FaYoutube } from "react-icons/fa";
+import { memo } from "react";
+import { FaStar, FaRegStar, FaYoutube } from "react-icons/fa";
 import { MdPlaylistAdd } from "react-icons/md";
 import { describeVideo } from "../../lib/format";
 import YoutubeOnlyBadge from "./YoutubeOnlyBadge";
@@ -11,7 +11,6 @@ function VideoList({
   details,
   youtubeOnlyIds,
   onAdd,
-  onRemove,
   selectedIds,
   onToggleSelect,
   favoriteSet,
@@ -22,9 +21,6 @@ function VideoList({
   emptyTitle,
   emptyIcon,
 }) {
-  // With onRemove, the trash button needs a second click to confirm.
-  const [confirmId, setConfirmId] = useState(null);
-
   if (isLoading) {
     // Placeholder rows in the shape of the results, while searching.
     return (
@@ -132,35 +128,6 @@ function VideoList({
                 <MdPlaylistAdd size={18} aria-hidden="true" />
                 <span className="d-none d-sm-inline">Queue</span>
               </button>
-              )}
-              {onRemove && (
-                <button
-                  className={`btn btn-sm row-action d-flex align-items-center justify-content-center gap-1 flex-shrink-0 ${
-                    confirmId === video.id.videoId
-                      ? "btn-danger is-confirming"
-                      : "yq-btn-ghost-danger"
-                  }`}
-                  onClick={() => {
-                    if (confirmId === video.id.videoId) {
-                      setConfirmId(null);
-                      onRemove(video.id.videoId);
-                    } else {
-                      setConfirmId(video.id.videoId);
-                    }
-                  }}
-                  onBlur={() => setConfirmId(null)}
-                  aria-label={`Remove ${title} from library`}
-                  title={
-                    confirmId === video.id.videoId
-                      ? "Click again to remove"
-                      : "Remove from library"
-                  }
-                >
-                  <FaTrash aria-hidden="true" />
-                  <span className={confirmId === video.id.videoId ? "" : "d-none d-sm-inline"}>
-                    {confirmId === video.id.videoId ? "Sure?" : "Remove"}
-                  </span>
-                </button>
               )}
             </div>
           </li>

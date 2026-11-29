@@ -73,7 +73,6 @@ function Library({
   onAddAll,
   onClearLibrary,
   onDeleteMatches,
-  onRemove,
   queuedIds,
   youtubeOnlyIds,
   syncCode,
@@ -176,7 +175,7 @@ function Library({
       : "Delete every saved video";
 
   // Picked videos for Delete selected. Off with the flag (and in "Recently
-  // played", where Remove is not offered either).
+  // played", which is not the library itself).
   const selectionOn = flags.librarySelection;
   const showSelection = selectionOn && view !== "recent";
   const [selected, setSelected] = useState(() => new Set());
@@ -225,7 +224,7 @@ function Library({
     [shownSelected, allShownSelected]
   );
 
-  // Delete selected: the same removal as each video's Remove button, in one go.
+  // Delete selected: takes the picked videos out of the library in one go.
   const [confirmingDeleteSelected, setConfirmingDeleteSelected] = useState(false);
   const [deletingSelected, setDeletingSelected] = useState(false);
   // Kept while the dialog is open, so the count can't change under the user.
@@ -460,7 +459,6 @@ function Library({
         queuedIds={queuedIds}
         youtubeOnlyIds={youtubeOnlyIds}
         onAdd={onAdd}
-        onRemove={flags.removeButton && view !== "recent" ? onRemove : undefined}
         selectedIds={showSelection ? selected : undefined}
         onToggleSelect={showSelection ? toggleSelected : undefined}
         favoriteSet={favoriteSet}

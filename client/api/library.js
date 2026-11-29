@@ -196,8 +196,8 @@ export async function handleLibrary({ rooms, videos, catalog, overviewCache }, r
   const isCurrent = epoch === "join" || epoch === serverEpoch || (epoch == null && serverEpoch === 0);
   const from = isCurrent ? since : 0;
   if (isCurrent) {
-    // Removing only counts while the Remove, Delete all or Delete selected flag is on.
-    const allowed = flags.removeButton || flags.deleteAllButton || flags.deleteSelectedButton ? removed : [];
+    // Removing only counts while the Delete all or Delete selected flag is on.
+    const allowed = flags.deleteAllButton || flags.deleteSelectedButton ? removed : [];
     const removedIds = await applyChanges(rooms, videos, roomId, { added, removed: allowed, since });
     if (catalog && removedIds.length > 0) {
       const { deletedCount } = await catalog.deleteMany({ owner: roomId, "video.id.videoId": { $in: removedIds } });

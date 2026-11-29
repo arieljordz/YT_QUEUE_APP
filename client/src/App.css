@@ -176,11 +176,6 @@
     width: 2.25rem;
     height: 2.25rem;
   }
-  /* The remove button grows to fit its "Sure?" text. */
-  .row-action.is-confirming {
-    width: auto;
-    padding: 0 0.6rem;
-  }
 }
 
 /* The library and the queue can grow long, so each scrolls on its own.

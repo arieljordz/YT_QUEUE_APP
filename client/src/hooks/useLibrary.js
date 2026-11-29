@@ -131,17 +131,6 @@ export default function useLibrary() {
     []
   );
 
-  // Takes one video out of the library on this device and, in a room, on all.
-  const removeFromLibrary = useCallback(
-    (videoId) => {
-      updateLibrary((s) => ({
-        videos: s.videos.filter((v) => v.id.videoId !== videoId),
-        removals: syncCode && !s.removals.includes(videoId) ? [...s.removals, videoId] : s.removals,
-      }));
-    },
-    [syncCode]
-  );
-
   // Removes several videos at once (Delete all with a search: the matches).
   const removeManyFromLibrary = useCallback(
     (videoIds) => {
@@ -317,7 +306,6 @@ export default function useLibrary() {
     downloading: downloading || !ready,
     retrySync,
     clearLibrary,
-    removeFromLibrary,
     removeManyFromLibrary,
   };
 }
