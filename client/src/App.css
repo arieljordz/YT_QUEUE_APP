@@ -1419,6 +1419,10 @@
   .app-tabs.home-tabs .tab-icon { font-size: 1.5rem; }
   .app-tabs.home-tabs .nav-link:not(.active) .tab-icon-filled { display: none; }
   .app-tabs.home-tabs .nav-link:not(.active) .tab-icon-outline { display: inline-flex; }
+  /* While the keyboard is open the page ends at the keyboard (interactive-widget in
+     index.html), so the bar would sit on top of it, covering results: hide it. */
+  .keyboard-open .app-tabs.home-tabs { display: none; }
+  .keyboard-open .home-main { padding-bottom: 1rem; }
   /* Room at the end of the page so the last row isn't hidden behind the bar. */
   .home-main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
 

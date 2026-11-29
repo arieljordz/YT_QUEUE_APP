@@ -14,6 +14,7 @@ import Playlists from "../playlists/Playlists";
 import useFeatureFlags from "../../hooks/useFeatureFlags";
 import usePlaylists from "../../hooks/usePlaylists";
 import useMediaQuery from "../../hooks/useMediaQuery";
+import useKeyboardOpen from "../../hooks/useKeyboardOpen";
 
 // From this width the queue sits in a panel beside the other tabs instead of in a tab of its own.
 const QUEUE_PANEL_QUERY = "(min-width: 992px)"; // laptops, landscape tablets and up (matches App.css)
@@ -66,6 +67,8 @@ function Home({ libraryApi, roomName, onSignedOut }) {
   const { flags } = useFeatureFlags();
   const { playlists } = usePlaylists();
   const wideScreen = useMediaQuery(QUEUE_PANEL_QUERY);
+  // While typing on a phone the bottom tab bar is hidden (it would ride on the keyboard).
+  const keyboardOpen = useKeyboardOpen();
   // On a wide screen the queue lives in the queue panel, never in a tab. The
   // user can hide the panel (remembered on this device) and show it again.
   const [panelOpen, setPanelOpen] = useLocalStorage("queuePanelOpen", true);
@@ -357,7 +360,9 @@ function Home({ libraryApi, roomName, onSignedOut }) {
   );
 
   return (
-    <div className={`container-xl${wideScreen ? " home-wide" : ""}${queuePanel ? " has-queue-panel" : ""}`}>
+    <div
+      className={`container-xl${wideScreen ? " home-wide" : ""}${queuePanel ? " has-queue-panel" : ""}${keyboardOpen ? " keyboard-open" : ""}`}
+    >
       <div className="home-main">
         {!online && (
           <div className="alert alert-warning py-2 small" role="status">
