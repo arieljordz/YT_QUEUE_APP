@@ -34,7 +34,10 @@ const NavBar = ({ sync }) => {
   const measureHeader = useCallback((el) => {
     if (!el) return undefined;
     const root = document.documentElement.style;
-    const observer = new ResizeObserver(() => root.setProperty("--app-header-height", `${el.offsetHeight}px`));
+    const publish = () => root.setProperty("--app-header-height", `${el.offsetHeight}px`);
+    // Right away, so nothing sticks at the fallback height first; then on every change.
+    publish();
+    const observer = new ResizeObserver(publish);
     observer.observe(el);
     return () => {
       observer.disconnect();
