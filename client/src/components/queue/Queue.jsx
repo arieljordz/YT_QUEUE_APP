@@ -1,6 +1,7 @@
 import { memo, useCallback, useState } from "react";
 import { Modal, Button } from "react-bootstrap";
 import YoutubeOnlyBadge from "../videos/YoutubeOnlyBadge";
+import VideoTitle from "../videos/VideoTitle";
 import VolumeControl from "./VolumeControl";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useNowPosition } from "../../hooks/usePlayerProgress";
@@ -87,9 +88,7 @@ const NowPlaying = memo(function NowPlaying({
             {isPaused ? "Paused" : "Now playing"}
             {isRepeat && <span className="now-repeat">· Repeat on</span>}
           </div>
-          <div className="now-title text-truncate-2" title={video.snippet.title}>
-            {video.snippet.title}
-          </div>
+          <VideoTitle className="now-title" title={video.snippet.title} />
           {video.snippet.channelTitle && <div className="yq-meta">{video.snippet.channelTitle}</div>}
           {youtubeOnly && (
             <div className="mt-1">
@@ -193,9 +192,7 @@ const UpNextItem = memo(function UpNextItem({
             </span>
           </button>
           <div className="queue-info">
-            <div className="yq-title text-truncate-2" title={title}>
-              {title}
-            </div>
+            <VideoTitle className="yq-title" title={title} />
             {video.snippet.channelTitle && (
               <div className="yq-meta text-truncate">{video.snippet.channelTitle}</div>
             )}

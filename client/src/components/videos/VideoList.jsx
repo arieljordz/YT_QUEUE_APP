@@ -3,6 +3,7 @@ import { FaTrash, FaStar, FaRegStar, FaYoutube } from "react-icons/fa";
 import { MdPlaylistAdd } from "react-icons/md";
 import { describeVideo } from "../../lib/format";
 import YoutubeOnlyBadge from "./YoutubeOnlyBadge";
+import VideoTitle from "./VideoTitle";
 
 function VideoList({
   videos,
@@ -88,9 +89,7 @@ function VideoList({
               className="result-thumb"
             />
             <div className="flex-grow-1 min-w-0">
-              <div className="yq-title text-truncate-2" title={title}>
-                {title}
-              </div>
+              <VideoTitle className="yq-title" title={title} />
               {(channelTitle || meta) && (
                 <small className="yq-meta d-block">
                   {[channelTitle, meta].filter(Boolean).join(" · ")}

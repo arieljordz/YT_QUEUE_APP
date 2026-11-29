@@ -130,6 +130,18 @@
   overflow: hidden;
 }
 
+/* Video titles (VideoTitle.jsx): a title that doesn't fit can be tapped open. */
+.video-title { overflow-wrap: anywhere; }
+.video-title.is-clampable { cursor: pointer; }
+.video-title.is-clampable:focus-visible { outline: 2px solid var(--yq-accent); outline-offset: 2px; border-radius: 4px; }
+.video-title.is-expanded { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+/* Phones: narrow rows, so titles get a third line and the row number makes room. */
+@media (max-width: 575.98px) {
+  .video-title.yq-title:not(.is-expanded) { -webkit-line-clamp: 3; line-clamp: 3; }
+  .video-title.now-title:not(.is-expanded) { -webkit-line-clamp: 2; line-clamp: 2; }
+  .queue-row .queue-position { display: none; }
+}
+
 /* Mobile: thumbnails shrink and action buttons drop to their own full-width row. */
 @media (max-width: 576px) {
   .result-thumb {

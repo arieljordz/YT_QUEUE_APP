@@ -4,6 +4,7 @@ import { decodeHtml } from "../../lib/text";
 import { formatDuration } from "../../lib/format";
 import { formatClock } from "../../lib/progress";
 import YoutubeOnlyBadge from "../videos/YoutubeOnlyBadge";
+import VideoTitle from "../videos/VideoTitle";
 
 /** Seconds left until `endsAt` (ms), counted down once a second. */
 function useSecondsLeft(endsAt) {
@@ -45,8 +46,8 @@ export default function ExternalPlaybackPanel({ video, playback }) {
   return (
     <div className="external-panel" role="status">
       <YoutubeOnlyBadge />
-      <h2 className="external-title text-truncate-2" title={title}>
-        {title}
+      <h2 className="external-title">
+        <VideoTitle as="span" title={title} />
       </h2>
       <p className="external-text">{text}</p>
       {blocked && (

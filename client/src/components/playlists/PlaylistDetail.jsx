@@ -12,6 +12,7 @@ import {
 } from "react-icons/fa";
 import { MdPlaylistAdd } from "react-icons/md";
 import YoutubeOnlyBadge from "../videos/YoutubeOnlyBadge";
+import VideoTitle from "../videos/VideoTitle";
 import FavoriteButton from "../videos/FavoriteButton";
 import useVideoDurations from "../../hooks/useVideoDurations";
 import { useFavorites } from "../../hooks/useExtras";
@@ -57,9 +58,7 @@ const PlaylistRow = memo(function PlaylistRow({
             </span>
           )}
           <div className="queue-info">
-            <div className="yq-title text-truncate-2" title={title}>
-              {title}
-            </div>
+            <VideoTitle className="yq-title" title={title} />
             <div className="yq-meta text-truncate">
               {video
                 ? [video.snippet.channelTitle, length].filter(Boolean).join(" · ")
