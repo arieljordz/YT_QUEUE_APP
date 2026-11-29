@@ -138,9 +138,12 @@ function PlaylistDetail({
 
   return (
     <section>
-      <button type="button" className="btn btn-sm btn-link pl-back px-0 mb-2" onClick={onBack}>
-        <FaArrowLeft aria-hidden="true" /> All playlists
-      </button>
+      {/* Sticks under the header, so the way back is always in reach. */}
+      <div className="pl-back-bar">
+        <button type="button" className="btn btn-sm btn-link pl-back px-0" onClick={onBack}>
+          <FaArrowLeft aria-hidden="true" /> All playlists
+        </button>
+      </div>
 
       <div className="pl-header">
         <PlaylistCover videos={available} className="pl-header-cover" />
