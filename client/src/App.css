@@ -1462,13 +1462,17 @@
   }
 
   .home-content .lib-toolbar,
-  .home-content .search-bar {
+  .home-content .search-bar,
+  .home-content .lib-sticky {
     position: sticky;
     top: var(--app-header-height, 52px);
     z-index: 1020;
     padding-block: 0.5rem;
     background: var(--bs-body-bg);
   }
+  /* In the Library the chips and toolbar stick as one block (.lib-sticky). */
+  .home-content .lib-sticky .lib-toolbar { position: static; padding-block: 0; }
+  .home-content .lib-sticky .lib-chips { margin-bottom: 0.5rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .app-tabs.home-tabs .nav-link { transition: none; }

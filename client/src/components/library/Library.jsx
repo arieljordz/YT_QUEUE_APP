@@ -270,6 +270,8 @@ function Library({
 
   return (
     <div className="library-view">
+      {/* The chips and the toolbar stick together under the header on phones. */}
+      <div className="lib-sticky">
       <div className="lib-chips" role="group" aria-label="Library view">
         {views.map(([key, label, count, icon]) => (
           <button
@@ -341,6 +343,7 @@ function Library({
             <span className="d-none d-sm-inline">{deleteAllLabel}</span>
           </button>
         )}
+      </div>
       </div>
       <Modal show={confirmingQueueAll} onHide={() => setConfirmingQueueAll(false)} centered>
         <Modal.Header closeButton>
