@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, memo } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef, memo } from "react";
 import { Modal, Button } from "react-bootstrap";
 import { FaTrash, FaStar, FaHistory, FaList, FaSearch } from "react-icons/fa";
 import { MdPlaylistAdd } from "react-icons/md";
@@ -120,6 +120,23 @@ function Library({
       setVisibleCount((count) => (count < shown.length ? count + PAGE_SIZE : count));
     }
   };
+  // On phones the list doesn't scroll in its own box, the page does: a marker
+  // after the last row loads the next page when it comes near the screen.
+  const loadMoreRef = useRef(null);
+  useEffect(() => {
+    const marker = loadMoreRef.current;
+    if (!marker) return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisibleCount((count) => (count < shown.length ? count + PAGE_SIZE : count));
+        }
+      },
+      { rootMargin: "0px 0px 400px 0px" }
+    );
+    observer.observe(marker);
+    return () => observer.disconnect();
+  }, [shown.length, visibleCount]);
 
   // Everything the filter matches that is not already in the queue, in the order shown.
   const queueable = useMemo(
@@ -468,6 +485,7 @@ function Library({
         }
       />
       )}
+      {shown.length > visible.length && <div ref={loadMoreRef} aria-hidden="true" />}
       </div>
       {shown.length > visible.length && (
         <p className="lib-summary text-center mt-2">

@@ -1382,3 +1382,42 @@
     flex: 0 0 36px;
   }
 }
+
+/* ==== Phones: the section tabs become a bar fixed to the bottom of the screen,
+   always one thumb-tap away. Each tab is one page that scrolls (no list boxes
+   scrolling inside it), and its toolbar sticks under the header. ==== */
+@media (max-width: 575.98px) {
+  .app-tabs.home-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1035; /* above the page and header, below the sideways player and dialogs */
+    margin: 0 !important; /* over Bootstrap's mb-3 */
+    gap: 0;
+    padding: 0 0 env(safe-area-inset-bottom);
+    background: var(--bs-body-bg);
+    border-bottom: 0;
+    border-top: 1px solid var(--yq-border);
+  }
+  .app-tabs.home-tabs .nav-link { min-height: 3.5rem; padding: 0.45rem 0.15rem 0.4rem; }
+  /* The red marker sits on the bar's top edge instead of under the label. */
+  .app-tabs.home-tabs .nav-link.active::after { top: -1px; bottom: auto; border-radius: 0 0 3px 3px; }
+  /* Room at the end of the page so the last row isn't hidden behind the bar. */
+  .home-main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+
+  .home-content .library-scroll,
+  .home-content .queue-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .home-content .lib-toolbar,
+  .home-content .search-bar {
+    position: sticky;
+    top: var(--app-header-height, 52px);
+    z-index: 1020;
+    padding-block: 0.5rem;
+    background: var(--bs-body-bg);
+  }
+}

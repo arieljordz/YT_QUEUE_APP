@@ -29,13 +29,26 @@ const NavBar = ({ sync }) => {
 
   const closeModal = useCallback(() => setOpenModal(null), []);
 
+  // Publishes the bar's height as --app-header-height, so the wide layout and the
+  // toolbars that stick under the bar on phones line up with it exactly.
+  const measureHeader = useCallback((el) => {
+    if (!el) return undefined;
+    const root = document.documentElement.style;
+    const observer = new ResizeObserver(() => root.setProperty("--app-header-height", `${el.offsetHeight}px`));
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.removeProperty("--app-header-height");
+    };
+  }, []);
+
   // The player page is all video: no bar there. (The theme above is still applied.)
   if (useLocation().pathname === "/player") return null;
 
   return (
     <>
       {/* Like YouTube: no separate bar, just the logo and menu on the page's own background. */}
-      <nav className="navbar app-header px-3 py-0">
+      <nav className="navbar app-header px-3 py-0" ref={measureHeader}>
         <span className="navbar-brand py-0 fs-5 fw-semibold d-flex align-items-center gap-2">
           <AppLogo size={26} /> QueueUp
         </span>

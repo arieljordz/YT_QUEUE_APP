@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import { notify } from "../../lib/notify";
 import SearchBar from "./SearchBar";
 import { FaSearch, FaChevronRight } from "react-icons/fa";
@@ -94,8 +94,52 @@ function Home({ libraryApi, roomName, onSignedOut }) {
   }, []);
   // The choice is a link that opens /player in a new tab; this only closes the question.
   const openPlayerTab = useCallback(() => setChoosingPlayer(false), []);
+  // Each tab keeps its own place in the page: leaving a tab remembers how far
+  // down it was, coming back returns there. (On phones the whole page scrolls.)
+  const scrollByTab = useRef({});
+  const shownTabRef = useRef(tab);
+  const restoringRef = useRef(false);
+  useEffect(() => {
+    const remember = () => {
+      if (!restoringRef.current) scrollByTab.current[shownTabRef.current] = window.scrollY;
+    };
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, []);
+  useLayoutEffect(() => {
+    if (shownTabRef.current === tab) return undefined;
+    shownTabRef.current = tab;
+    const target = scrollByTab.current[tab] ?? 0;
+    // Some tabs reach their full height a frame or two later (the queue's rows
+    // do), so keep trying briefly; the user touching the screen ends it.
+    let frame = 0;
+    let request = 0;
+    const stop = () => {
+      cancelAnimationFrame(request);
+      restoringRef.current = false;
+      window.removeEventListener("touchstart", stop);
+      window.removeEventListener("wheel", stop);
+    };
+    const restore = () => {
+      // "instant": Bootstrap makes page scrolling smooth, which would visibly slide there.
+      window.scrollTo({ top: target, behavior: "instant" });
+      if (Math.abs(window.scrollY - target) > 1 && ++frame < 30) request = requestAnimationFrame(restore);
+      else stop();
+    };
+    restoringRef.current = true;
+    window.addEventListener("touchstart", stop, { passive: true });
+    window.addEventListener("wheel", stop, { passive: true });
+    restore();
+    return stop;
+  }, [tab]);
+
   const selectTab = useCallback(
     (key) => {
+      // Tapping the tab you're on goes back to its top, like phone apps do.
+      if (key === tab) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       if (key === "player") {
         // Already playing here: just show it. Otherwise ask.
         if (!playerHere) {
@@ -106,7 +150,7 @@ function Home({ libraryApi, roomName, onSignedOut }) {
       }
       setTab(key);
     },
-    [playerHere]
+    [playerHere, tab]
   );
   const online = useOnlineStatus();
   const { record: recordEmbeddable, youtubeOnlyIds } = useEmbeddableCache();
@@ -323,6 +367,8 @@ function Home({ libraryApi, roomName, onSignedOut }) {
         )}
         <div className="home-tabs-row">
           <AppTabs
+            className="home-tabs"
+            ariaLabel="Sections"
             active={tab}
             onSelect={selectTab}
             tabs={[
