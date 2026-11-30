@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { claimPlayer, releasePlayer } from "../api/rooms";
+import { setActivePlayer } from "../lib/playerTab";
 
 const HEARTBEAT_MS = 20 * 1000;
 const ID_KEY = "playerId";
@@ -93,6 +94,11 @@ export default function usePlayerLease(onSignedOut) {
       release();
     };
   }, [claim, playerId]);
+
+  useEffect(() => {
+    setActivePlayer(status === "active");
+    return () => setActivePlayer(false);
+  }, [status]);
 
   // Renew the lease while playing, and notice when another device took over.
   // Going to the background renews it at once (marked hidden, so it is kept

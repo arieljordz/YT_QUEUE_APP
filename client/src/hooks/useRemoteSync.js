@@ -3,11 +3,19 @@ import useLocalStorage from "./useLocalStorage";
 import { slimVideo } from "../lib/library";
 import { PROGRESS_KEY } from "../lib/progress";
 import { VOLUME_KEY, MUTED_KEY, DEFAULT_VOLUME, isVolume } from "../lib/volume";
+import { isActivePlayer } from "../lib/playerTab";
 
 const POLL_MS = 3000;
-// A hidden tab with nothing playing has no need to follow remote changes quickly.
+// While the room's queue changed recently (someone is using a remote), devices
+// look much more often, so the player answers a tap on the phone within a second.
+const FAST_POLL_MS = 750;
+const FAST_WINDOW_MS = 2 * 60 * 1000;
+// A hidden tab with nothing playing has no need to follow remote changes
+// quickly, unless it is the player (the remote is waiting on it).
 const IDLE_POLL_MS = 15000;
-const PUSH_DELAY_MS = 400;
+// Buttons (play, pause, skip, repeat, mute) are saved at once; a volume change
+// waits this long so dragging the slider does not send a save per step.
+const VOLUME_PUSH_DELAY_MS = 400;
 
 const slimQueueItem = (video) => {
   const slim = slimVideo(video);
@@ -80,6 +88,10 @@ export default function useRemoteSync() {
   // as possibly older than that save.
   const savesRef = useRef(0);
   const pushNowRef = useRef(null);
+  // The volume the server is known to hold (see VOLUME_PUSH_DELAY_MS).
+  const syncedVolumeRef = useRef(null);
+  // When the room's queue state last changed, on this device's clock (ms).
+  const lastChangeRef = useRef(0);
 
   // Connect, then poll for changes made on other devices.
   useEffect(() => {
@@ -91,6 +103,10 @@ export default function useRemoteSync() {
     const controller = new AbortController();
     let timer;
     let cancelled = false;
+    // A poll is running (its own answer schedules the next one).
+    let busy = false;
+    // Polling gave up for good (no /api to poll).
+    let stopped = false;
     setStatus("connecting");
     revRef.current = -1;
     syncedJsonRef.current = null;
@@ -99,6 +115,7 @@ export default function useRemoteSync() {
     const adopt = (state, rev) => {
       revRef.current = rev;
       syncedJsonRef.current = serialize(state);
+      syncedVolumeRef.current = isVolume(state.volume) ? state.volume : DEFAULT_VOLUME;
       setQueue(state.queue);
       setIsPaused(state.isPaused);
       // An older server does not know about repeat; keep this device's setting then.
@@ -117,13 +134,18 @@ export default function useRemoteSync() {
       if (cancelled) return;
       const json = serialize(stateRef.current);
       if (json === syncedJsonRef.current) return;
-      const request = callQueueApi({ push: JSON.parse(json) }, controller.signal);
+      const pushed = JSON.parse(json);
+      // The player's own saves (mostly the next video starting) are not remote activity.
+      const fromPlayer = isActivePlayer();
+      const request = callQueueApi({ push: pushed, ...(fromPlayer && { fromPlayer }) }, controller.signal);
       inFlightRef.current = request;
       try {
         const { rev } = await request;
         revRef.current = rev;
         syncedJsonRef.current = json;
+        syncedVolumeRef.current = pushed.volume;
         savesRef.current += 1;
+        if (!fromPlayer) lastChangeRef.current = Date.now();
       } finally {
         if (inFlightRef.current === request) inFlightRef.current = null;
       }
@@ -157,7 +179,8 @@ export default function useRemoteSync() {
       );
     };
 
-    const poll = async () => {
+    // One look at the server. Returns true when polling should stop for good.
+    const pollOnce = async () => {
       // A save on its way: poll after it, so its answer is not mixed up with ours.
       if (!inFlightRef.current) {
         try {
@@ -170,6 +193,9 @@ export default function useRemoteSync() {
             const result = await callQueueApi({ rev: revRef.current }, controller.signal);
             if (cancelled) return;
             adoptProgress(result.progress);
+            if (Number.isFinite(result.idleMs)) {
+              lastChangeRef.current = Math.max(lastChangeRef.current, Date.now() - result.idleMs);
+            }
             if (!result.exists) {
               // Nothing saved yet for this code: seed it with this device's state.
               await push();
@@ -195,31 +221,64 @@ export default function useRemoteSync() {
                 ? "error"
                 : "reconnecting"
           );
-          if (err.message === "unavailable") return; // nothing to retry against
+          if (err.message === "unavailable") return true; // nothing to retry against
         }
       }
-      const hiddenAndIdle = document.hidden && stateRef.current.isPaused;
-      timer = setTimeout(poll, hiddenAndIdle ? IDLE_POLL_MS : POLL_MS);
+      return false;
+    };
+
+    const nextDelay = () => {
+      if (document.hidden && !isActivePlayer()) {
+        return stateRef.current.isPaused ? IDLE_POLL_MS : POLL_MS;
+      }
+      return Date.now() - lastChangeRef.current < FAST_WINDOW_MS ? FAST_POLL_MS : POLL_MS;
+    };
+
+    const poll = async () => {
+      busy = true;
+      clearTimeout(timer);
+      const stop = await pollOnce();
+      busy = false;
+      if (cancelled) return;
+      if (stop) {
+        stopped = true;
+        return;
+      }
+      timer = setTimeout(poll, nextDelay());
     };
     poll();
 
+    // Back on screen, refocused or back online: look now instead of waiting
+    // for the next timer (a backgrounded tab's timers may have been held back).
+    const wake = () => {
+      if (cancelled || stopped || busy || document.visibilityState !== "visible") return;
+      poll();
+    };
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
+    window.addEventListener("online", wake);
+
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("online", wake);
       clearTimeout(timer);
       controller.abort();
       pushNowRef.current = null;
     };
   }, [syncCode, setQueue, setIsPaused, setIsRepeat, setVolume, setIsMuted, setProgress]);
 
-  // Save local changes shortly after they happen.
+  // Save local changes as they happen (a volume change shortly after).
   useEffect(() => {
     if (status !== "connected") return;
     if (serialize({ queue, isPaused, isRepeat, volume, isMuted }) === syncedJsonRef.current) return;
 
+    const volumeChanged = (isVolume(volume) ? volume : DEFAULT_VOLUME) !== syncedVolumeRef.current;
     const timer = setTimeout(() => {
       // A failed save is retried by the next poll (and it reports the problem).
       pushNowRef.current?.().catch(() => {});
-    }, PUSH_DELAY_MS);
+    }, volumeChanged ? VOLUME_PUSH_DELAY_MS : 0);
     return () => clearTimeout(timer);
   }, [queue, isPaused, isRepeat, volume, isMuted, status]);
 
