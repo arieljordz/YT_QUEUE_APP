@@ -1,0 +1,25 @@
+# Render Blueprint for the API server (server/). The frontend stays on Vercel
+# and forwards /api/* here (see client/vercel.json).
+services:
+  - type: web
+    name: yt-queue-api
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: server
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Secrets: Render asks for these when the Blueprint is created.
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        sync: false
+      - key: YT_API_KEY
+        sync: false
+      - key: YT_QUOTA_LIMIT
+        sync: false

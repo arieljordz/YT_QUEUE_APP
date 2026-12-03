@@ -1,8 +1,6 @@
 {
-  "functions": {
-    "api/library.js": { "maxDuration": 60 },
-    "api/catalog.js": { "maxDuration": 60 },
-    "api/backup.js": { "maxDuration": 60 }
-  },
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://yt-queue-api.onrender.com/api/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

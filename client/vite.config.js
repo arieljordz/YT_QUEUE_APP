@@ -4,6 +4,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  // In development the API runs apart (server/, npm run dev on port 3001);
+  // in production Vercel forwards /api to it (vercel.json).
+  server: {
+    proxy: {
+      '/api': 'http://localhost:3001',
+    },
+  },
   plugins: [
     react(),
     // Makes the app installable (manifest + icons) and lets it open offline: a
