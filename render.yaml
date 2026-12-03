@@ -2,7 +2,7 @@
 # and forwards /api/* here (see client/vercel.json).
 services:
   - type: web
-    name: yt-queue-api
+    name: yt-queue-app
     runtime: node
     plan: free
     region: oregon
