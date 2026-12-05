@@ -1,6 +1,33 @@
-# Render Blueprint for the API server (server/). The frontend stays on Vercel
-# and forwards /api/* here (see client/vercel.json).
+# Render Blueprint: the API server (server/) and the frontend (client/).
+# The static site forwards /api/* to the API server, so to the browser the
+# API is on the same site and the room and admin cookies work unchanged.
 services:
+  - type: web
+    name: yt-queue-web
+    runtime: static
+    rootDir: client
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    routes:
+      # Order matters: the first matching rule wins. Real files (assets,
+      # icons, sw.js) are always served as they are, before any rule.
+      - type: rewrite
+        source: /api/*
+        destination: https://yt-queue-app.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      # The service worker and the page must be re-checked on every visit,
+      # or installed copies of the app keep running an old version.
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
+
   - type: web
     name: yt-queue-app
     runtime: node
